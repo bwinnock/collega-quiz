@@ -158,6 +158,7 @@ Luik</pre>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 {
 // ---------- Standaard vragen: [vraag, juist antwoord, fout, fout, fout] ----------
@@ -260,10 +261,29 @@ const params = new URLSearchParams(location.search);
 // Optional own PeerJS server: ?srv=host:port (for testing). Default: free PeerJS cloud.
 function peerOpts() {
   const s = params.get('srv');
-  if (!s) return { debug: 0 };
+  const config = { iceServers: [
+    { urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+    { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+    { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' }
+  ] };
+  if (!s) return { debug: 0, config };
   const [host, port] = s.split(':');
-  return { host, port: +port || 443, path: '/', secure: location.protocol === 'https:' && !/^(localhost|127\.)/.test(host), debug: 0 };
+  return { host, port: +port || 443, path: '/', secure: location.protocol === 'https:' && !/^(localhost|127\.)/.test(host), debug: 0, config };
 }
+// Second route: a public MQTT relay over secure websockets. Works where direct WebRTC connections are blocked.
+const BROKERS = params.get('mqtt') ? [params.get('mqtt')] : ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+const TOPIC = 'collegaquiz-v1/';
+function relayClients(onMsg, onConnect) {
+  if (typeof mqtt === 'undefined') return [];
+  return BROKERS.map(url => {
+    let c; try { c = mqtt.connect(url, { reconnectPeriod: 3000, connectTimeout: 8000, keepalive: 30, clean: true }); } catch (e) { return null; }
+    c.on('connect', () => onConnect(c));
+    c.on('message', (t, buf) => { let m; try { m = JSON.parse(buf.toString()); } catch (e) { return; } if (m && typeof m === 'object') onMsg(m, c, t); });
+    c.on('error', () => {});
+    return c;
+  }).filter(Boolean);
+}
+const usePeer = () => typeof Peer !== 'undefined' && !params.has('nopeer');
 const PREFIX = 'collegaquiz-v1-';
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
@@ -280,41 +300,75 @@ function startHost() {
   function joinUrl() {
     const u = new URL(location.href); u.hash = ''; u.search = '';
     u.searchParams.set('join', code);
-    if (params.get('srv')) u.searchParams.set('srv', params.get('srv'));
+    ['srv', 'mqtt'].forEach(k => params.get(k) && u.searchParams.set(k, params.get(k)));
     return u.toString();
+  }
+  let relays = [], shownCode = null, chipsHtml = '';
+  const relayConns = new Map();
+  function ready() {
+    if (shownCode === code) return;
+    const old = shownCode; shownCode = code;
+    store.set('hostcode', code);
+    $('#code').textContent = code;
+    const url = joinUrl();
+    $('#url').textContent = url;
+    const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
+    $('#qr').innerHTML = qr.createSvgTag({ margin: 0, scalable: true });
+    netInfo();
+    if (!relays.length) relays = relayClients(onRelayMsg, c => { c.subscribe(TOPIC + code + '/up'); netInfo(); });
+    else relays.forEach(c => { if (old) c.unsubscribe(TOPIC + old + '/up'); if (c.connected) c.subscribe(TOPIC + code + '/up'); });
+    updateLobby();
+  }
+  function netInfo() {
+    const pOk = peer && peer.open, rOk = relays.some(c => c.connected);
+    $('#net').textContent = pOk || rOk ? 'Klaar, wacht op spelers.' : 'Verbinden met internet…';
+    updateLobby();
+  }
+  function onRelayMsg(m, c) {
+    const id = String(m.id || '').slice(0, 40); if (!id) return;
+    const key = id + '|' + BROKERS[relays.indexOf(c)];
+    let rc = relayConns.get(key);
+    if (!rc) {
+      rc = { kind: 'relay', pid: id, seen: 0, get open() { return c.connected && Date.now() - this.seen < 25000; },
+        send(o) { c.publish(TOPIC + code + '/down/' + id, JSON.stringify(o)); } };
+      relayConns.set(key, rc);
+    }
+    rc.seen = Date.now();
+    handle(m, rc);
   }
   function openPeer() {
     code = store.get('hostcode', null) || newCode();
+    if (!usePeer()) { ready(); return; }
     peer = new Peer(PREFIX + code, peerOpts());
-    peer.on('open', () => {
-      store.set('hostcode', code);
-      $('#code').textContent = code;
-      const url = joinUrl();
-      $('#url').textContent = url;
-      const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
-      $('#qr').innerHTML = qr.createSvgTag({ margin: 0, scalable: true });
-      $('#net').textContent = 'Klaar, wacht op spelers.';
-      updateLobby();
-    });
+    peer.on('open', ready);
     peer.on('connection', onConn);
-    peer.on('disconnected', () => { $('#net').textContent = 'Verbinding kwijt, opnieuw verbinden…'; setTimeout(() => { try { peer.reconnect(); } catch (e) {} }, 1500); });
+    setTimeout(() => ready(), 5000); // show the code anyway; the relay route still works
+    peer.on('disconnected', () => { netInfo(); setTimeout(() => { try { peer.reconnect(); } catch (e) {} }, 1500); });
     peer.on('error', e => {
       if (e.type === 'unavailable-id') { store.set('hostcode', null); peer.destroy(); openPeer(); return; }
-      if (e.type === 'peer-unavailable') return;
-      $('#net').textContent = 'Netwerkprobleem (' + e.type + '). Probeer de pagina te herladen.';
+      netInfo();
     });
   }
+  setInterval(() => { if (!game) updateLobby(); else if (game.phase === 'q') renderAnswered(); }, 4000);
 
+  const live = p => p.conn && p.conn.open ? p.conn : p.relay && p.relay.open ? p.relay : null;
   function onConn(conn) {
-    conn.on('data', msg => {
+    conn.kind = 'peer';
+    conn.on('data', msg => handle(msg, conn));
+    conn.on('close', () => { updateLobby(); });
+  }
+  function handle(msg, conn) {
       if (!msg || typeof msg !== 'object') return;
       if (msg.t === 'hello') {
         const id = String(msg.id || '').slice(0, 40), name = String(msg.name || '').trim().slice(0, 20) || 'Speler';
         if (!id) return;
         let p = players.get(id);
+        const was = p && live(p);
         if (!p) { p = { id, name, score: 0, answer: null, last: null }; players.set(id, p); }
-        p.name = name; p.conn = conn; conn.pid = id;
-        updateLobby(); sendState(p);
+        p.name = name; conn.pid = id;
+        if (conn.kind === 'peer') p.conn = conn; else p.relay = conn;
+        if (!was || msg.full) sendState(p);
+        updateLobby();
         if (game && game.phase === 'q') renderAnswered();
       } else if (msg.t === 'answer') {
         const p = players.get(conn.pid);
@@ -327,17 +381,15 @@ function startHost() {
         p.answer = { c: choice, ms: el };
         sendState(p);
         renderAnswered();
-        if ([...players.values()].filter(x => x.conn && x.conn.open).every(x => x.answer)) endQuestion();
+        if ([...players.values()].filter(live).every(x => x.answer)) endQuestion();
       }
-    });
-    conn.on('close', () => { updateLobby(); });
   }
 
   function ranked() { return [...players.values()].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)); }
   function rankOf(p) { const r = ranked(); return r.findIndex(x => x.score === p.score) + 1; }
 
   function sendState(p) {
-    if (!p.conn || !p.conn.open) return;
+    const c = live(p); if (!c) return;
     const s = { t: 'state', name: p.name, score: p.score, players: players.size };
     if (!game) s.phase = 'lobby';
     else {
@@ -351,16 +403,17 @@ function startHost() {
         s.gain = p.last; s.rank = rankOf(p);
       } else if (game.phase === 'end') { s.rank = rankOf(p); }
     }
-    try { p.conn.send(s); } catch (e) {}
+    try { c.send(s); } catch (e) {}
   }
   const broadcast = () => players.forEach(sendState);
 
   function updateLobby() {
     const list = [...players.values()];
-    const online = list.filter(p => p.conn && p.conn.open);
-    $('#chips').innerHTML = list.map(p => `<span class="chip" style="${p.conn && p.conn.open ? '' : 'opacity:.4'}">${esc(p.name)}</span>`).join('');
+    const online = list.filter(live);
+    const html = list.map(p => `<span class="chip" style="${live(p) ? '' : 'opacity:.4'}">${esc(p.name)}</span>`).join('');
+    if (chipsHtml !== html) $('#chips').innerHTML = chipsHtml = html;
     $('#pcount').textContent = online.length ? online.length + (online.length === 1 ? ' speler' : ' spelers') + ' binnen.' : 'Nog niemand binnen.';
-    $('#bStart').disabled = !online.length || !peer || !peer.open;
+    $('#bStart').disabled = !online.length;
   }
 
   // ----- question bank -----
@@ -398,7 +451,7 @@ function startHost() {
     const n = +$('#sN').value, dur = +$('#sT').value * 1000;
     players.forEach(p => { p.score = 0; p.answer = null; p.last = null; });
     // drop players who left before the start
-    players.forEach((p, id) => { if (!p.conn || !p.conn.open) players.delete(id); });
+    players.forEach((p, id) => { if (!live(p)) players.delete(id); });
     game = { qs: pickQuestions(n), i: -1, dur, phase: 'q' };
     next();
   }
@@ -426,7 +479,7 @@ function startHost() {
     if (left <= 0) endQuestion();
   }
   function renderAnswered() {
-    const on = [...players.values()].filter(p => p.conn && p.conn.open || p.answer);
+    const on = [...players.values()].filter(p => live(p) || p.answer);
     $('#qAns').textContent = on.filter(p => p.answer).length + ' / ' + on.length + ' geantwoord';
   }
   function endQuestion() {
@@ -529,40 +582,60 @@ function startPlayer(code0) {
       code = c; name = n.slice(0, 20); store.set('name', name);
       joined = true; connect(); viewWait('Verbinden met de quiz…');
     };
-    setTimeout(() => (code ? $('#iN') : $('#iC')).focus(), 50);
+    setTimeout(() => { const f = code ? $('#iN') : $('#iC'); if (f) f.focus(); }, 50);
   }
   function viewWait(t, sub) {
     cancelAnimationFrame(raf);
     pv.innerHTML = `<div class="card center"><h2>${esc(t)}</h2>${sub ? `<p class="mute">${esc(sub)}</p>` : ''}</div>`;
   }
+  let relays = [], subCode = null, noStateT = 0, beat = 0, myAns = null;
+  const up = () => TOPIC + code + '/up', down = c => TOPIC + c + '/down/' + id;
+  function relaySend(o) { relays.forEach(c => { if (c.connected) c.publish(up(), JSON.stringify({ ...o, id })); }); }
+  function send(o) {
+    if (conn && conn.open) try { conn.send(o); } catch (e) {}
+    relaySend(o);
+  }
+  function relayJoin(c) {
+    if (subCode && subCode !== code) c.unsubscribe(down(subCode));
+    c.subscribe(down(code), () => c.publish(up(), JSON.stringify({ t: 'hello', id, name, full: true })));
+  }
   function connect() {
-    setNet('Verbinden…');
+    if (!st) setNet('Verbinden…');
+    clearTimeout(noStateT);
+    noStateT = setTimeout(() => { if (!st) viewWait('Nog geen verbinding…', 'Staat het grote scherm met code ' + code + ' open? We blijven het proberen. Klopt de code niet, herlaad dan deze pagina.'); }, 15000);
+    if (!relays.length) relays = relayClients((m, c, t) => { if (t === down(code)) onState(m); }, relayJoin);
+    else relays.forEach(c => { if (c.connected && subCode !== code) relayJoin(c); });
+    subCode = code;
+    clearInterval(beat); beat = setInterval(() => relaySend({ t: 'hello', name }), 8000);
+    if (!usePeer()) return;
     if (!peer || peer.destroyed) {
       peer = new Peer(peerOpts());
       peer.on('open', dial);
       peer.on('disconnected', () => setTimeout(() => { try { peer.reconnect(); } catch (e) {} }, 1000));
-      peer.on('error', e => {
-        if (e.type === 'peer-unavailable') { setNet('Quiz niet gevonden'); if (!st) viewJoin('Geen quiz gevonden met code ' + code + '. Klopt de code en staat het scherm aan?'); else again(); }
-        else { setNet('Netwerkprobleem'); again(); }
-      });
+      peer.on('error', () => again());
     } else if (peer.open) dial();
   }
-  function again() { clearTimeout(retry); retry = setTimeout(connect, 2500); }
+  function again() { clearTimeout(retry); retry = setTimeout(() => { if (!conn || !conn.open) connect(); }, 4000); }
   function dial() {
     if (conn && conn.open) return;
-    conn = peer.connect(PREFIX + code, { reliable: true });
-    conn.on('open', () => { setNet('Verbonden'); conn.send({ t: 'hello', id, name }); });
-    conn.on('data', onState);
-    conn.on('close', () => { setNet('Verbinding kwijt…'); again(); });
+    try { conn && conn.close(); } catch (e) {}
+    const c = conn = peer.connect(PREFIX + code, { reliable: true });
+    const t = setTimeout(() => { if (!c.open) { try { c.close(); } catch (e) {} again(); } }, 9000);
+    c.on('open', () => { clearTimeout(t); c.send({ t: 'hello', id, name, full: true }); });
+    c.on('data', onState);
+    c.on('close', () => { if (conn === c) again(); });
   }
 
   function onState(s) {
     if (!s || s.t !== 'state') return;
     const prev = st; st = s;
+    clearTimeout(noStateT);
+    setNet(conn && conn.open ? 'Verbonden' : 'Verbonden via relay');
     $('#pMe').textContent = s.name + ' · ' + s.score + ' punten';
     if (s.phase === 'lobby') viewWait('Je doet mee!', 'Kijk naar het grote scherm. De quiz begint zo. ' + s.players + (s.players === 1 ? ' speler' : ' spelers') + ' binnen.');
     else if (s.phase === 'q') {
       deadline = performance.now() + s.remaining;
+      if (s.answered == null && myAns && myAns.i === s.i) s = { ...s, answered: myAns.k };
       if (s.answered != null) return viewAnswered(s);
       if (!prev || prev.phase !== 'q' || prev.i !== s.i || !pv.querySelector('.pbtns')) viewQuestion(s);
     }
@@ -590,7 +663,8 @@ function startPlayer(code0) {
       btn.onclick = () => {
         if (performance.now() > deadline + 300) return;
         const k = +btn.dataset.k;
-        try { conn.send({ t: 'answer', qi: s.i, c: k, ms: Math.round(performance.now() - shownAt) }); } catch (e) {}
+        myAns = { i: s.i, k };
+        send({ t: 'answer', qi: s.i, c: k, ms: Math.round(performance.now() - shownAt) });
         try { navigator.vibrate && navigator.vibrate(30); } catch (e) {}
         viewAnswered({ ...s, answered: k });
       };
@@ -614,7 +688,7 @@ function startPlayer(code0) {
     const r = pv.querySelector('#pRight'); if (r) r.textContent = s.opts[s.correct];
   }
 
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && joined && (!conn || !conn.open)) connect(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && joined) { if (!conn || !conn.open) connect(); relaySend({ t: 'hello', name, full: true }); } });
   if (code && name) { joined = true; connect(); viewWait('Verbinden met de quiz…'); }
   else viewJoin();
 }
