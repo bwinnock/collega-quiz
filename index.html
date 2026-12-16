@@ -82,6 +82,7 @@ main{flex:1;display:flex;flex-direction:column}
 .setup{padding:clamp(16px,2vw,26px)}
 .settings{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:12px}
 .settings label{font-size:13px;font-weight:600;color:var(--mute);display:grid;gap:6px;text-transform:none}
+.fresh{margin:12px 0 0;font-size:14px;color:var(--mute)}.fresh.warn{color:var(--acc)}.fresh.low{color:var(--bad);font-weight:600}
 .setfoot{display:flex;align-items:center;gap:16px;justify-content:space-between;margin-top:16px;flex-wrap:wrap}
 .toggle{display:flex;gap:12px;align-items:center;font-size:15px;color:var(--mute);cursor:pointer}
 .toggle input{appearance:none;width:48px;height:28px;min-height:0;padding:0;border-radius:99px;background:rgba(255,255,255,.18);border:0;position:relative;cursor:pointer;transition:background .2s}
@@ -258,6 +259,7 @@ form.card label{font-size:14px;font-weight:600;color:var(--mute);margin-top:6px}
           <label>Aantal vragen<select id="sN"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></label>
           <label>Seconden per vraag<select id="sT"><option>10</option><option selected>15</option><option>20</option><option>30</option></select></label>
         </div>
+        <p class="fresh" id="fresh"></p>
         <div class="setfoot">
           <label class="toggle"><input type="checkbox" id="sAuto" checked> Automatisch naar de volgende vraag</label>
           <div class="row"><span class="net" id="net">Verbinden…</span><button class="go" id="bStart" type="button" disabled>Start de quiz</button></div>
@@ -292,7 +294,7 @@ Luik</pre>
   <textarea id="bankTxt" spellcheck="false" placeholder="Jullie eigen vragen…"></textarea>
   <p id="bankMsg" class="mute"></p>
   <p class="mute" id="usedMsg"></p>
-  <div class="row"><button class="go" id="bankSave" type="button">Opslaan</button><button id="bankReset" type="button">Gebruikte vragen vrijgeven</button><button id="bankClose" type="button">Sluiten</button></div>
+  <div class="row"><button class="go" id="bankSave" type="button">Opslaan</button><button id="bankReset" type="button">Alle vragen opnieuw vrijgeven</button><button id="bankClose" type="button">Sluiten</button></div>
 </div></div>
 </template>
 
@@ -590,7 +592,180 @@ const STD = [
 ["Rekenen & algemeen", "Met wie richtte Paul Allen Microsoft op?", "Bill Gates", "Steve Jobs", "Larry Page", "Steve Wozniak"],
 ["Rekenen & algemeen", "In welk jaar werd Facebook opgericht?", "2004", "2001", "2007", "2010"],
 ["Rekenen & algemeen", "Waar staat btw voor?", "Belasting over de toegevoegde waarde", "Bruto totale waarde", "Belasting tegen winst", "Bedrijfstarief wet"],
-["Rekenen & algemeen", "Hoeveel kleuren heeft een regenboog volgens de klassieke indeling?", "7", "5", "6", "8"]
+["Rekenen & algemeen", "Hoeveel kleuren heeft een regenboog volgens de klassieke indeling?", "7", "5", "6", "8"],
+["België", "Wie was de eerste vrouwelijke premier van België?", "Sophie Wilmès", "Annemie Turtelboom", "Laurette Onkelinx", "Joëlle Milquet"],
+["België", "Welke Belgische stad was in 2015 Culturele Hoofdstad van Europa?", "Bergen", "Gent", "Leuven", "Luik"],
+["België", "In welke stad staat het Gravensteen?", "Gent", "Brugge", "Leuven", "Mechelen"],
+["België", "In welke stad staat de Sint-Romboutstoren?", "Mechelen", "Lier", "Leuven", "Aalst"],
+["België", "In welke stad staat de Zimmertoren?", "Lier", "Mechelen", "Turnhout", "Herentals"],
+["België", "In welke stad staat de bekende Lakenhalle die na WOI werd heropgebouwd?", "Ieper", "Kortrijk", "Diksmuide", "Brugge"],
+["België", "Wie schreef het boek Kaas?", "Willem Elsschot", "Hugo Claus", "Gerard Walschap", "Felix Timmermans"],
+["België", "Wie schreef Pallieter?", "Felix Timmermans", "Ernest Claes", "Stijn Streuvels", "Willem Elsschot"],
+["België", "Welke dichter schreef Het schrijverke?", "Guido Gezelle", "Paul van Ostaijen", "Karel van de Woestijne", "Herman de Coninck"],
+["België", "Welke Belgische zangeres scoorde met Balance ton quoi?", "Angèle", "Lara Fabian", "Axelle Red", "Typh Barrow"],
+["België", "Welke band zong Mia, vaak verkozen tot beste Vlaamse lied ooit?", "Gorki", "dEUS", "Clouseau", "K's Choice"],
+["België", "Welke Belgische band bracht Suds & Soda uit?", "dEUS", "Gorki", "Triggerfinger", "Hooverphonic"],
+["België", "Welke Belgische groep scoorde een wereldhit met Not an Addict?", "K's Choice", "Hooverphonic", "Soulwax", "Milow"],
+["België", "Welke broers vormen de kern van Clouseau?", "Koen en Kris Wauters", "Bart en Stijn Peeters", "Wim en Kris Soutaer", "Sam en Ian Gooris"],
+["België", "In welke Vlaamse tv-reeks is café Den Bonten Os de vaste stek?", "FC De Kampioenen", "Thuis", "Familie", "Wittekerke"],
+["België", "Welke Vlaamse soap loopt sinds 1995 op Eén?", "Thuis", "Familie", "Wittekerke", "Skilz"],
+["België", "Wie presenteert De Slimste Mens ter Wereld?", "Erik Van Looy", "Bart De Pauw", "Tom Waes", "Gert Verhulst"],
+["Sport", "Wie was aanvoerder van de Rode Duivels op het WK van 2018?", "Eden Hazard", "Vincent Kompany", "Kevin De Bruyne", "Jan Vertonghen"],
+["Sport", "Welke plaats behaalden de Rode Duivels op het WK van 2018?", "Derde", "Tweede", "Vierde", "Kwartfinale"],
+["Sport", "Voor welke Engelse club speelde Kevin De Bruyne van 2015 tot 2025?", "Manchester City", "Chelsea", "Liverpool", "Arsenal"],
+["Sport", "Welke Belgische doelman speelt al jaren bij Real Madrid?", "Thibaut Courtois", "Simon Mignolet", "Koen Casteels", "Jean-Marie Pfaff"],
+["Sport", "Wat is de bijnaam van de Belgische volleybalploeg bij de mannen?", "Red Dragons", "Yellow Tigers", "Red Lions", "Red Devils"],
+["Sport", "Hoe heet de hoogste Belgische voetbalklasse?", "Jupiler Pro League", "Challenger Pro League", "Eredivisie", "Lotto League"],
+["Sport", "Hoeveel spelers telt een rugbyploeg (rugby union) op het veld?", "15", "13", "11", "12"],
+["Sport", "Hoeveel spelers per ploeg staan er bij hockey op het veld?", "11", "10", "9", "12"],
+["Sport", "Hoeveel spelers per ploeg staan er bij handbal op het veld?", "7", "6", "8", "5"],
+["Sport", "Welk land organiseerde het WK voetbal van 2022?", "Qatar", "Rusland", "Saoedi-Arabië", "Verenigde Arabische Emiraten"],
+["Sport", "Welke drie landen organiseren samen het WK voetbal van 2026?", "VS, Canada en Mexico", "VS, Brazilië en Argentinië", "Spanje, Portugal en Marokko", "Canada, Mexico en Colombia"],
+["Sport", "In welke sport betekent 'love' een score van nul?", "Tennis", "Golf", "Cricket", "Badminton"],
+["Sport", "Hoe heet het grandslamtoernooi op gras in Londen?", "Wimbledon", "US Open", "Queen's", "Australian Open"],
+["Sport", "Hoe lang is een olympisch zwembad?", "50 meter", "25 meter", "100 meter", "33 meter"],
+["Sport", "Welke zwemmer won acht gouden medailles op de Spelen van 2008?", "Michael Phelps", "Mark Spitz", "Ian Thorpe", "Ryan Lochte"],
+["Sport", "Wie heeft het wereldrecord op de 100 meter, in 9,58 seconden?", "Usain Bolt", "Carl Lewis", "Tyson Gay", "Asafa Powell"],
+["Sport", "In welke sport kun je een birdie maken?", "Golf", "Badminton", "Cricket", "Polo"],
+["Sport", "Welke wielerklassieker heeft als bijnaam 'De Hel van het Noorden'?", "Parijs-Roubaix", "Ronde van Vlaanderen", "Luik-Bastenaken-Luik", "Milaan-Sanremo"],
+["Sport", "Welke kleur trui draagt de leider in de Ronde van Italië?", "Roze", "Geel", "Rood", "Groen"],
+["Aardrijkskunde", "Wat is de hoofdstad van Chili?", "Santiago", "Valparaíso", "Lima", "La Paz"],
+["Aardrijkskunde", "Wat is de hoofdstad van Ecuador?", "Quito", "Guayaquil", "Bogota", "Lima"],
+["Aardrijkskunde", "Wat is de hoofdstad van Cuba?", "Havana", "Santiago de Cuba", "San Juan", "Kingston"],
+["Aardrijkskunde", "Wat is de hoofdstad van Ethiopië?", "Addis Abeba", "Asmara", "Nairobi", "Khartoem"],
+["Aardrijkskunde", "Wat is de hoofdstad van Ghana?", "Accra", "Kumasi", "Lomé", "Abuja"],
+["Aardrijkskunde", "Wat is de hoofdstad van Senegal?", "Dakar", "Bamako", "Abidjan", "Conakry"],
+["Aardrijkskunde", "Wat is de hoofdstad van Tanzania?", "Dodoma", "Dar es Salaam", "Zanzibar", "Arusha"],
+["Aardrijkskunde", "Wat is de hoofdstad van Iran?", "Teheran", "Isfahan", "Bagdad", "Mashhad"],
+["Aardrijkskunde", "Wat is de hoofdstad van Saoedi-Arabië?", "Riyad", "Jeddah", "Mekka", "Medina"],
+["Aardrijkskunde", "Wat is de hoofdstad van India?", "New Delhi", "Mumbai", "Kolkata", "Bangalore"],
+["Aardrijkskunde", "Wat is de hoofdstad van de Filipijnen?", "Manilla", "Cebu", "Davao", "Jakarta"],
+["Aardrijkskunde", "Wat is de hoofdstad van Zuid-Korea?", "Seoel", "Busan", "Incheon", "Pyongyang"],
+["Aardrijkskunde", "Wat is de hoofdstad van Mongolië?", "Ulaanbaatar", "Astana", "Bisjkek", "Tasjkent"],
+["Aardrijkskunde", "Wat is de hoofdstad van Kazachstan?", "Astana", "Almaty", "Tasjkent", "Bisjkek"],
+["Aardrijkskunde", "Wat is de hoofdstad van Oekraïne?", "Kyiv", "Lviv", "Odesa", "Charkiv"],
+["Aardrijkskunde", "Wat is de hoofdstad van Hongarije?", "Boedapest", "Debrecen", "Wenen", "Bratislava"],
+["Aardrijkskunde", "Wat is de hoofdstad van Slowakije?", "Bratislava", "Košice", "Ljubljana", "Praag"],
+["Aardrijkskunde", "Wat is de hoofdstad van Slovenië?", "Ljubljana", "Maribor", "Zagreb", "Bratislava"],
+["Aardrijkskunde", "Wat is de hoofdstad van Servië?", "Belgrado", "Novi Sad", "Sarajevo", "Zagreb"],
+["Aardrijkskunde", "Wat is de hoofdstad van Bulgarije?", "Sofia", "Plovdiv", "Varna", "Boekarest"],
+["Aardrijkskunde", "Wat is de hoofdstad van Roemenië?", "Boekarest", "Cluj-Napoca", "Sofia", "Boedapest"],
+["Aardrijkskunde", "Wat is de hoofdstad van Portugal?", "Lissabon", "Porto", "Faro", "Coimbra"],
+["Aardrijkskunde", "Wat is de hoofdstad van Ierland?", "Dublin", "Cork", "Belfast", "Galway"],
+["Aardrijkskunde", "Wat is de hoofdstad van Finland?", "Helsinki", "Turku", "Tampere", "Oulu"],
+["Aardrijkskunde", "Wat is de hoofdstad van Denemarken?", "Kopenhagen", "Aarhus", "Odense", "Malmö"],
+["Aardrijkskunde", "Wat is de hoofdstad van Estland?", "Tallinn", "Riga", "Vilnius", "Tartu"],
+["Aardrijkskunde", "Wat is de hoofdstad van Litouwen?", "Vilnius", "Kaunas", "Riga", "Tallinn"],
+["Aardrijkskunde", "Wat is de hoofdstad van Malta?", "Valletta", "Mdina", "Sliema", "Gozo"],
+["Aardrijkskunde", "Wat is de hoofdstad van Albanië?", "Tirana", "Durrës", "Skopje", "Podgorica"],
+["Aardrijkskunde", "Wat is de hoofdstad van Jamaica?", "Kingston", "Montego Bay", "Havana", "Nassau"],
+["Aardrijkskunde", "Wat is de hoofdstad van Rwanda?", "Kigali", "Kampala", "Bujumbura", "Goma"],
+["Aardrijkskunde", "Wat is de hoofdstad van de Democratische Republiek Congo?", "Kinshasa", "Lubumbashi", "Kisangani", "Brazzaville"],
+["Aardrijkskunde", "Welke zee ligt tussen Italië en de Balkan?", "Adriatische Zee", "Egeïsche Zee", "Tyrreense Zee", "Ionische Zee"],
+["Aardrijkskunde", "Wat is het grootste meer van Afrika?", "Victoriameer", "Tanganyikameer", "Malawimeer", "Tsjaadmeer"],
+["Aardrijkskunde", "Wat is het grootste eiland ter wereld?", "Groenland", "Nieuw-Guinea", "Borneo", "Madagaskar"],
+["Aardrijkskunde", "Tot welk koninkrijk behoort Groenland?", "Denemarken", "Noorwegen", "IJsland", "Canada"],
+["Aardrijkskunde", "Welk land bestaat uit een Noordereiland en een Zuidereiland?", "Nieuw-Zeeland", "Japan", "Filipijnen", "IJsland"],
+["Aardrijkskunde", "In welk land ligt de berg Fuji?", "Japan", "China", "Zuid-Korea", "Indonesië"],
+["Aardrijkskunde", "In welk gebergte ligt de Mont Blanc?", "Alpen", "Pyreneeën", "Vogezen", "Apennijnen"],
+["Aardrijkskunde", "Welke vulkaan bedolf Pompeii in het jaar 79?", "Vesuvius", "Etna", "Stromboli", "Vulcano"],
+["Aardrijkskunde", "Welke stad heeft de bijnaam 'The Big Apple'?", "New York", "Chicago", "Los Angeles", "Boston"],
+["Aardrijkskunde", "In welke stad staat het beeld van Christus de Verlosser?", "Rio de Janeiro", "São Paulo", "Lissabon", "Buenos Aires"],
+["Aardrijkskunde", "In welke stad staat de Brandenburger Tor?", "Berlijn", "München", "Hamburg", "Wenen"],
+["Aardrijkskunde", "In welke Spaanse stad staat het titanium Guggenheim-museum van Frank Gehry?", "Bilbao", "Madrid", "Barcelona", "Valencia"],
+["Aardrijkskunde", "In welk land ligt de tempel Angkor Wat?", "Cambodja", "Thailand", "Vietnam", "Laos"],
+["Aardrijkskunde", "In welk land ligt de Mayastad Chichén Itzá?", "Mexico", "Guatemala", "Peru", "Honduras"],
+["Aardrijkskunde", "Welke woestijn in Chili is een van de droogste plekken op aarde?", "Atacama", "Gobi", "Namib", "Mojave"],
+["Aardrijkskunde", "Welk land telt de meeste piramides?", "Soedan", "Egypte", "Mexico", "Peru"],
+["Aardrijkskunde", "Wat is de diepste plek van de oceanen?", "Marianentrog", "Puerto Ricotrog", "Javatrog", "Tongatrog"],
+["Wetenschap & natuur", "Voor welk element staat het symbool Ag?", "Zilver", "Goud", "Argon", "Aluminium"],
+["Wetenschap & natuur", "Voor welk element staat het symbool Na?", "Natrium", "Neon", "Nikkel", "Stikstof"],
+["Wetenschap & natuur", "Voor welk element staat het symbool K?", "Kalium", "Koper", "Koolstof", "Krypton"],
+["Wetenschap & natuur", "Wat is het lichtste element?", "Waterstof", "Helium", "Lithium", "Zuurstof"],
+["Wetenschap & natuur", "Welk element heeft atoomnummer 6?", "Koolstof", "Stikstof", "Zuurstof", "Boor"],
+["Wetenschap & natuur", "Wat is het hoofdbestanddeel van aardgas?", "Methaan", "Propaan", "Butaan", "Ethaan"],
+["Wetenschap & natuur", "Wat is de formule van ozon?", "O3", "O2", "CO", "H2O2"],
+["Wetenschap & natuur", "Wie stelde het periodiek systeem van de elementen op?", "Dmitri Mendelejev", "Antoine Lavoisier", "John Dalton", "Ernest Rutherford"],
+["Wetenschap & natuur", "Wie bedacht de evolutietheorie door natuurlijke selectie?", "Charles Darwin", "Gregor Mendel", "Jean-Baptiste Lamarck", "Louis Pasteur"],
+["Wetenschap & natuur", "Wie kreeg in 1876 het patent op de telefoon?", "Alexander Graham Bell", "Thomas Edison", "Nikola Tesla", "Guglielmo Marconi"],
+["Wetenschap & natuur", "Wat is de dichtstbijzijnde ster na de zon?", "Proxima Centauri", "Sirius", "Betelgeuze", "Poolster"],
+["Wetenschap & natuur", "Hoe heet ons sterrenstelsel?", "Melkweg", "Andromeda", "Orion", "Magelhaense Wolk"],
+["Wetenschap & natuur", "Wat is de heetste planeet van ons zonnestelsel?", "Venus", "Mercurius", "Mars", "Jupiter"],
+["Wetenschap & natuur", "Hoeveel manen heeft Mars?", "2", "0", "1", "4"],
+["Wetenschap & natuur", "Wat is de grootste maan van Saturnus?", "Titan", "Europa", "Io", "Ganymedes"],
+["Wetenschap & natuur", "In welk jaar werd Pluto officieel een dwergplaneet?", "2006", "1999", "2010", "2015"],
+["Wetenschap & natuur", "Wat is de eenheid van elektrische weerstand?", "Ohm", "Volt", "Ampère", "Watt"],
+["Wetenschap & natuur", "Wat is de eenheid van kracht?", "Newton", "Joule", "Pascal", "Watt"],
+["Wetenschap & natuur", "Wat meet een seismograaf?", "Aardbevingen", "Luchtdruk", "Windsnelheid", "Straling"],
+["Wetenschap & natuur", "Welke vitamine maakt je huid aan onder invloed van zonlicht?", "Vitamine D", "Vitamine C", "Vitamine A", "Vitamine B12"],
+["Wetenschap & natuur", "Welk orgaan filtert het bloed en maakt urine aan?", "Nieren", "Lever", "Milt", "Alvleesklier"],
+["Wetenschap & natuur", "Hoeveel liter bloed heeft een volwassene ongeveer?", "5", "2", "8", "10"],
+["Wetenschap & natuur", "Waar zit het kleinste bot van het menselijk lichaam?", "In het oor", "In de teen", "In de neus", "In de vinger"],
+["Wetenschap & natuur", "Welk deel van de cel bevat het meeste DNA?", "Celkern", "Celwand", "Mitochondrium", "Cytoplasma"],
+["Wetenschap & natuur", "Hoe heet een getal dat alleen deelbaar is door 1 en zichzelf?", "Priemgetal", "Kwadraat", "Breuk", "Even getal"],
+["Wetenschap & natuur", "Wat is het grootste landdier?", "Afrikaanse olifant", "Neushoorn", "Nijlpaard", "Giraf"],
+["Wetenschap & natuur", "Hoe noem je een groep leeuwen?", "Troep", "Kudde", "Roedel", "School"],
+["Wetenschap & natuur", "Welke kleur heeft de huid van een ijsbeer?", "Zwart", "Wit", "Roze", "Grijs"],
+["Wetenschap & natuur", "Uit hoeveel delen bestaat de maag van een koe?", "4", "1", "2", "3"],
+["Wetenschap & natuur", "Welke vogel legt het grootste ei?", "Struisvogel", "Emoe", "Albatros", "Kasuaris"],
+["Wetenschap & natuur", "Hoe heet een jonge kikker die nog in het water leeft?", "Kikkervisje", "Larve", "Pop", "Rups"],
+["Wetenschap & natuur", "Hoeveel ogen heeft een honingbij?", "5", "2", "4", "6"],
+["Wetenschap & natuur", "Welk zoogdier legt eieren?", "Vogelbekdier", "Egel", "Gordeldier", "Miereneter"],
+["Wetenschap & natuur", "Wat is de grootste vis ter wereld?", "Walvishaai", "Witte haai", "Reuzenmanta", "Maanvis"],
+["Geschiedenis", "In welk jaar eindigde de Eerste Wereldoorlog?", "1918", "1917", "1919", "1916"],
+["Geschiedenis", "In welk jaar begon de Tweede Wereldoorlog met de inval in Polen?", "1939", "1938", "1940", "1941"],
+["Geschiedenis", "Op welke datum vond D-Day plaats?", "6 juni 1944", "6 juni 1945", "1 september 1939", "8 mei 1945"],
+["Geschiedenis", "Wie was de eerste keizer van het Romeinse Rijk?", "Augustus", "Julius Caesar", "Nero", "Constantijn"],
+["Geschiedenis", "Welke Macedonische koning veroverde een rijk tot in India?", "Alexander de Grote", "Philippus II", "Darius", "Hannibal"],
+["Geschiedenis", "In welk jaar werd Karel de Grote tot keizer gekroond?", "800", "768", "814", "1000"],
+["Geschiedenis", "Wie schreef samen met Friedrich Engels het Communistisch Manifest?", "Karl Marx", "Vladimir Lenin", "Leon Trotski", "Rosa Luxemburg"],
+["Geschiedenis", "Welk land schonk het Vrijheidsbeeld aan de Verenigde Staten?", "Frankrijk", "Verenigd Koninkrijk", "Spanje", "Nederland"],
+["Geschiedenis", "In welk jaar werden de Verenigde Naties opgericht?", "1945", "1919", "1950", "1948"],
+["Geschiedenis", "In welk jaar werd met het Verdrag van Rome de EEG opgericht?", "1957", "1951", "1965", "1973"],
+["Geschiedenis", "Wie was de eerste mens in de ruimte?", "Joeri Gagarin", "Neil Armstrong", "John Glenn", "Valentina Teresjkova"],
+["Geschiedenis", "Welke Egyptische koningin had een relatie met Julius Caesar en Marcus Antonius?", "Cleopatra", "Nefertiti", "Hatsjepsoet", "Nefertari"],
+["Geschiedenis", "Wie was de laatste tsaar van Rusland?", "Nicolaas II", "Alexander III", "Peter de Grote", "Ivan de Verschrikkelijke"],
+["Geschiedenis", "Wie werd in 2008 verkozen als eerste zwarte president van de VS?", "Barack Obama", "Joe Biden", "Colin Powell", "Jesse Jackson"],
+["Geschiedenis", "In welk jaar vonden de aanslagen van 11 september plaats?", "2001", "2000", "2002", "2003"],
+["Geschiedenis", "In welk jaar stelde Apple de eerste iPhone voor?", "2007", "2005", "2008", "2010"],
+["Geschiedenis", "Welk land lanceerde Spoetnik, de eerste satelliet?", "Sovjet-Unie", "Verenigde Staten", "China", "Duitsland"],
+["Cultuur & eten", "Wie beschilderde het plafond van de Sixtijnse Kapel?", "Michelangelo", "Leonardo da Vinci", "Rafaël", "Caravaggio"],
+["Cultuur & eten", "In welk museum hangt de Mona Lisa?", "Louvre", "Prado", "Uffizi", "British Museum"],
+["Cultuur & eten", "Wie schreef Don Quichot?", "Miguel de Cervantes", "Federico García Lorca", "Gabriel García Márquez", "Dante Alighieri"],
+["Cultuur & eten", "Wie schreef de roman 1984?", "George Orwell", "Aldous Huxley", "Ray Bradbury", "H.G. Wells"],
+["Cultuur & eten", "Wie schreef De Hobbit?", "J.R.R. Tolkien", "C.S. Lewis", "J.K. Rowling", "Roald Dahl"],
+["Cultuur & eten", "Wie schreef Oorlog en vrede?", "Leo Tolstoj", "Fjodor Dostojevski", "Anton Tsjechov", "Aleksandr Poesjkin"],
+["Cultuur & eten", "Wie componeerde Die Zauberflöte?", "Wolfgang Amadeus Mozart", "Ludwig van Beethoven", "Richard Wagner", "Giuseppe Verdi"],
+["Cultuur & eten", "Wie componeerde de Boléro?", "Maurice Ravel", "Claude Debussy", "Erik Satie", "Camille Saint-Saëns"],
+["Cultuur & eten", "Welke zangeres wordt 'The Queen of Pop' genoemd?", "Madonna", "Beyoncé", "Lady Gaga", "Britney Spears"],
+["Cultuur & eten", "Welke Britse zangeres zong Rolling in the Deep?", "Adele", "Amy Winehouse", "Dua Lipa", "Ellie Goulding"],
+["Cultuur & eten", "Welke rockband bracht Smoke on the Water uit?", "Deep Purple", "Led Zeppelin", "Black Sabbath", "AC/DC"],
+["Cultuur & eten", "Wie regisseerde Jurassic Park?", "Steven Spielberg", "James Cameron", "George Lucas", "Ridley Scott"],
+["Cultuur & eten", "Hoe heet de koningin met ijskrachten in de film Frozen?", "Elsa", "Anna", "Ariël", "Belle"],
+["Cultuur & eten", "Welke acteur speelde Jack in de film Titanic?", "Leonardo DiCaprio", "Brad Pitt", "Matt Damon", "Johnny Depp"],
+["Cultuur & eten", "In welke stad wordt de Gouden Palm voor films uitgereikt?", "Cannes", "Venetië", "Berlijn", "Parijs"],
+["Cultuur & eten", "In welk fictief land speelt Game of Thrones zich vooral af?", "Westeros", "Narnia", "Midden-aarde", "Panem"],
+["Cultuur & eten", "Welke Gallische stripheld wordt sterk door een toverdrank?", "Asterix", "Lucky Luke", "Kuifje", "Robbedoes"],
+["Cultuur & eten", "Waarvan wordt sake gemaakt?", "Rijst", "Gerst", "Aardappelen", "Tarwe"],
+["Cultuur & eten", "Wat is het hoofdingrediënt van hummus?", "Kikkererwten", "Linzen", "Aubergine", "Bonen"],
+["Cultuur & eten", "Van welke vrucht maakt men calvados?", "Appel", "Peer", "Pruim", "Druif"],
+["Cultuur & eten", "Welk land produceert de meeste koffie ter wereld?", "Brazilië", "Colombia", "Vietnam", "Ethiopië"],
+["Cultuur & eten", "Wat is de duurste specerij ter wereld?", "Saffraan", "Vanille", "Kardemom", "Kaneel"],
+["Cultuur & eten", "Waarvan wordt tofu gemaakt?", "Sojabonen", "Rijst", "Kikkererwten", "Tarwe"],
+["Rekenen & algemeen", "Hoeveel is 15 procent van 200?", "30", "15", "20", "35"],
+["Rekenen & algemeen", "Hoeveel is 13 keer 13?", "169", "156", "179", "139"],
+["Rekenen & algemeen", "Welk getal volgt in de reeks 1, 1, 2, 3, 5, 8, ...?", "13", "11", "12", "15"],
+["Rekenen & algemeen", "Hoeveel graden is de som van de hoeken van een driehoek?", "180", "360", "90", "270"],
+["Rekenen & algemeen", "Welk jaar is MMXXV?", "2025", "2015", "2035", "2005"],
+["Rekenen & algemeen", "Hoeveel vierkante meter is een hectare?", "10.000", "1.000", "100.000", "100"],
+["Rekenen & algemeen", "Hoeveel is 2 tot de tiende macht?", "1024", "1000", "2048", "512"],
+["Rekenen & algemeen", "Hoeveel weken telt een jaar ongeveer?", "52", "48", "50", "56"],
+["Rekenen & algemeen", "Waar staat de afkorting NAVO voor?", "Noord-Atlantische Verdragsorganisatie", "Nationale Veiligheidsorganisatie", "Noordelijke Alliantie van Verenigde Ondernemingen", "Nieuwe Atlantische Veiligheidsovereenkomst"],
+["Rekenen & algemeen", "Waar staat de afkorting USB voor?", "Universal Serial Bus", "United Storage Box", "Universal System Board", "Unified Serial Backup"],
+["Rekenen & algemeen", "In welk jaar werd Google opgericht?", "1998", "1995", "2001", "2004"],
+["Rekenen & algemeen", "Op welke datum valt Internationale Vrouwendag?", "8 maart", "1 mei", "14 februari", "25 november"],
+["Rekenen & algemeen", "Op welke datum valt Valentijnsdag?", "14 februari", "14 maart", "1 februari", "21 maart"],
+["Rekenen & algemeen", "Welk sterrenbeeld hoort bij 1 januari?", "Steenbok", "Waterman", "Boogschutter", "Vissen"]
 ];
 
 const $ = s => document.querySelector(s);
@@ -792,6 +967,7 @@ function startHost() {
     if (chipsHtml !== html) $('#chips').innerHTML = chipsHtml = html;
     $('#pcount').innerHTML = `<b>${online.length}</b>${online.length === 1 ? 'speler' : 'spelers'}`;
     $('#bStart').disabled = !online.length;
+    if ($('#fresh') && !game) freshInfo();
   }
 
   // ----- question bank -----
@@ -812,21 +988,28 @@ function startHost() {
     const own = parseCustom(store.get('custom', '')).out.map(a => [OWN, ...a]);
     return STD.concat(own).map(a => ({ cat: a[0], key: a[1], q: a[1], right: a[2], wrong: a.slice(3) }));
   }
-  function cats() {
-    const m = new Map(); bank().forEach(x => m.set(x.cat, (m.get(x.cat) || 0) + 1));
-    return m;
-  }
+  // Questions are never repeated: each asked question is remembered in this browser and skipped from then on.
+  const freshOf = cat => { const used = new Set(store.get('used', [])); return bank().filter(x => (cat === MIX || x.cat === cat) && !used.has(x.key)); };
   function fillCats() {
-    const sel = $('#sC'), want = sel.value || store.get('sC', MIX), m = cats();
-    sel.innerHTML = [`<option>${MIX}</option>`, ...[...m].map(([c, k]) => `<option value="${esc(c)}">${esc(c)} (${k})</option>`)].join('');
+    const sel = $('#sC'), want = sel.value || store.get('sC', MIX), m = new Map();
+    freshOf(MIX).forEach(x => m.set(x.cat, (m.get(x.cat) || 0) + 1));
+    const all = [...new Set(bank().map(x => x.cat))];
+    sel.innerHTML = [`<option value="${MIX}">${MIX} (${freshOf(MIX).length} nieuw)</option>`, ...all.map(c => `<option value="${esc(c)}">${esc(c)} (${m.get(c) || 0} nieuw)</option>`)].join('');
     sel.value = [...sel.options].some(o => o.value === want) ? want : MIX;
+    freshInfo();
+  }
+  function freshInfo() {
+    const left = freshOf($('#sC').value).length, n = +$('#sN').value, el = $('#fresh');
+    el.className = 'fresh' + (left < n ? ' low' : left < 50 ? ' warn' : '');
+    el.textContent = left === 0 ? 'Alle vragen in deze categorie zijn al gesteld. Kies een andere categorie of voeg nieuwe vragen toe.'
+      : left < n ? 'Nog maar ' + left + ' nieuwe ' + (left === 1 ? 'vraag' : 'vragen') + ' in deze categorie: de ronde wordt korter.'
+      : left < 50 ? 'Let op: nog ' + left + ' nieuwe vragen in deze categorie.'
+      : 'Nog ' + left + ' nieuwe vragen. Een vraag die al gesteld is, komt nooit terug.';
+    if (!game) $('#bStart').disabled = !players.size || ![...players.values()].some(live) || left === 0;
   }
   function pickQuestions(n, cat) {
-    const all = bank().filter(x => cat === MIX || x.cat === cat);
     const used = new Set(store.get('used', []));
-    let fresh = all.filter(x => !used.has(x.key));
-    if (fresh.length < n) { all.forEach(x => used.delete(x.key)); fresh = all; }
-    const pick = shuffle(fresh).slice(0, n);
+    const pick = shuffle(freshOf(cat)).slice(0, n);
     pick.forEach(x => used.add(x.key));
     store.set('used', [...used]);
     return pick.map(x => { const opts = shuffle([x.right, ...x.wrong]); return { cat: x.cat, q: x.q, opts, c: opts.indexOf(x.right) }; });
@@ -839,7 +1022,9 @@ function startHost() {
     players.forEach(p => { p.score = 0; p.answer = null; p.last = null; });
     // drop players who left before the start
     players.forEach((p, id) => { if (!live(p)) players.delete(id); });
-    game = { qs: pickQuestions(n, $('#sC').value), i: -1, dur, phase: 'q' };
+    const qs = pickQuestions(n, $('#sC').value);
+    if (!qs.length) { freshInfo(); return; }
+    game = { qs, i: -1, dur, phase: 'q' };
     next();
   }
   function next() {
@@ -937,7 +1122,7 @@ function startHost() {
       $('#bAgain').classList.remove('hide');
     }, 3200);
   }
-  function backToLobby() { game = null; show('#vLobby'); chipsHtml = ''; updateLobby(); broadcast(); }
+  function backToLobby() { game = null; show('#vLobby'); chipsHtml = ''; fillCats(); updateLobby(); broadcast(); }
 
   // ----- bank modal -----
   function openBank() {
@@ -950,7 +1135,7 @@ function startHost() {
     const { out, bad } = parseCustom($('#bankTxt').value);
     $('#bankMsg').textContent = out.length + ' eigen ' + (out.length === 1 ? 'vraag' : 'vragen') + ' herkend.' + (bad.length ? ' Let op: blok ' + bad.join(', ') + ' klopt niet (vraag, dan 2 tot 4 antwoorden, precies één met *).' : '');
     const all = bank(), used = new Set(store.get('used', []));
-    $('#usedMsg').textContent = all.filter(x => !used.has(x.key)).length + ' van de ' + all.length + ' vragen zijn nog niet gesteld. Als ze op zijn, begint de quiz vanzelf weer opnieuw.';
+    $('#usedMsg').textContent = all.filter(x => !used.has(x.key)).length + ' van de ' + all.length + ' vragen zijn nog nooit gesteld. Gestelde vragen komen niet terug, tenzij je hieronder alles vrijgeeft.';
   }
 
   $('#bStart').onclick = start;
@@ -965,9 +1150,13 @@ function startHost() {
   $('#bankClose').onclick = () => $('#mBank').classList.add('hide');
   $('#bankTxt').oninput = bankInfo;
   $('#bankSave').onclick = () => { store.set('custom', $('#bankTxt').value); bankInfo(); fillCats(); $('#bankMsg').textContent = 'Opgeslagen. ' + $('#bankMsg').textContent; };
-  $('#bankReset').onclick = () => { store.set('used', []); bankInfo(); };
-  ['sN', 'sT'].forEach(id => { const el = $('#' + id), v = store.get(id); if (v) el.value = v; el.onchange = () => store.set(id, el.value); });
-  fillCats(); $('#sC').onchange = () => store.set('sC', $('#sC').value);
+  let resetArm = 0;
+  $('#bankReset').onclick = () => {
+    if (Date.now() - resetArm > 4000) { resetArm = Date.now(); $('#bankReset').textContent = 'Zeker? Klik nog eens'; setTimeout(() => $('#bankReset').textContent = 'Alle vragen opnieuw vrijgeven', 4000); return; }
+    store.set('used', []); resetArm = 0; $('#bankReset').textContent = 'Alle vragen opnieuw vrijgeven'; bankInfo(); fillCats();
+  };
+  ['sN', 'sT'].forEach(id => { const el = $('#' + id), v = store.get(id); if (v) el.value = v; el.onchange = () => { store.set(id, el.value); freshInfo(); }; });
+  fillCats(); $('#sC').onchange = () => { store.set('sC', $('#sC').value); freshInfo(); };
   $('#sAuto').checked = store.get('auto', true); $('#sAuto').onchange = () => store.set('auto', $('#sAuto').checked);
   document.addEventListener('keydown', e => {
     if (e.target.closest('textarea,input,select')) return;
