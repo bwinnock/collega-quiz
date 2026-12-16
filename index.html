@@ -86,7 +86,8 @@ header.bar{display:flex;align-items:center;gap:12px;justify-content:space-betwee
 .res{font-size:46px;font-weight:800}
 .ok{color:#7ee2a8}.bad{color:#ff8a8c}
 .foot{display:flex;justify-content:space-between;color:var(--mute);font-size:15px;margin-top:14px}
-@media (max-width:820px){.lobby{grid-template-columns:1fr}.qrbox{max-width:340px;margin:0 auto;width:100%}.answers{grid-template-columns:1fr}}
+@media (max-width:820px){.lobby{grid-template-columns:1fr}.qrbox{max-width:340px;margin:0 auto;width:100%}.ans{min-height:90px}}
+@media (max-width:600px){.answers{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -110,6 +111,7 @@ header.bar{display:flex;align-items:center;gap:12px;justify-content:space-betwee
       <div class="chips" id="chips"></div>
       <div class="mute" id="pcount">Nog niemand binnen.</div>
       <div class="settings">
+        <label style="grid-column:1/-1">Categorie<select id="sC"></select></label>
         <label>Aantal vragen<select id="sN"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></label>
         <label>Seconden per vraag<select id="sT"><option>10</option><option selected>15</option><option>20</option><option>30</option></select></label>
       </div>
@@ -134,7 +136,7 @@ header.bar{display:flex;align-items:center;gap:12px;justify-content:space-betwee
 </div>
 <div class="modal hide" id="mBank"><div>
   <h2 style="font-size:30px">Vragen beheren</h2>
-  <p class="mute">Er zitten <b id="bankStd"></b> standaardvragen in de quiz. Hier voeg je jullie eigen vragen toe. Ze worden op deze computer bewaard. Elke vraag krijgt vier regels antwoorden; zet een <b>*</b> voor het juiste antwoord en laat een lege regel tussen vragen.</p>
+  <p class="mute">Er zitten <b id="bankStd"></b> standaardvragen in de quiz. Hier voeg je jullie eigen vragen toe. Ze komen in de categorie “Eigen vragen” en worden in deze browser bewaard. Elke vraag krijgt vier regels antwoorden; zet een <b>*</b> voor het juiste antwoord en laat een lege regel tussen vragen.</p>
   <pre>Wat is de hoofdstad van België?
 *Brussel
 Antwerpen
@@ -142,7 +144,6 @@ Gent
 Luik</pre>
   <textarea id="bankTxt" spellcheck="false" placeholder="Jullie eigen vragen…"></textarea>
   <p id="bankMsg" class="mute"></p>
-  <label class="check"><input type="checkbox" id="bankOnly"> Alleen onze eigen vragen gebruiken</label>
   <p class="mute" id="usedMsg"></p>
   <div class="row" style="margin-top:12px"><button class="go" id="bankSave" type="button">Opslaan</button><button id="bankReset" type="button">Gebruikte vragen vrijgeven</button><button id="bankClose" type="button">Sluiten</button></div>
 </div></div>
@@ -161,286 +162,286 @@ Luik</pre>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 {
-// ---------- Standaardvragen: [vraag, juist antwoord, fout, fout, fout] ----------
+// ---------- Standaardvragen: [categorie, vraag, juist antwoord, fout, fout, fout] ----------
 const STD = [
-["Hoeveel provincies telt België?", "10", "9", "11", "12"],
-["Wat is de hoofdstad van West-Vlaanderen?", "Brugge", "Kortrijk", "Oostende", "Roeselare"],
-["Wat is de hoofdstad van Oost-Vlaanderen?", "Gent", "Aalst", "Sint-Niklaas", "Dendermonde"],
-["Wat is de hoofdstad van de provincie Limburg?", "Hasselt", "Genk", "Tongeren", "Sint-Truiden"],
-["Wat is de hoofdstad van Vlaams-Brabant?", "Leuven", "Vilvoorde", "Halle", "Aarschot"],
-["Wat is de hoofdstad van Henegouwen?", "Bergen", "Charleroi", "Doornik", "La Louvière"],
-["Wat is de hoofdstad van de provincie Luxemburg?", "Aarlen", "Bastenaken", "Marche-en-Famenne", "Neufchâteau"],
-["Wat is de hoofdstad van Waals-Brabant?", "Waver", "Nijvel", "Ottignies", "Eigenbrakel"],
-["Wat is qua oppervlakte de kleinste provincie van België?", "Waals-Brabant", "Vlaams-Brabant", "Limburg", "Antwerpen"],
-["Wat is qua oppervlakte de grootste provincie van België?", "Luxemburg", "Luik", "Henegouwen", "Namen"],
-["Hoeveel officiële landstalen heeft België?", "3", "2", "4", "1"],
-["Hoeveel gewesten telt België?", "3", "2", "4", "5"],
-["Met hoeveel landen deelt België een landgrens?", "4", "3", "5", "6"],
-["Wie is sinds 2013 koning der Belgen?", "Filip", "Albert II", "Boudewijn", "Leopold III"],
-["Wie is de troonopvolger van België?", "Prinses Elisabeth", "Prins Gabriël", "Prinses Eléonore", "Prins Emmanuel"],
-["Wie was de eerste koning der Belgen?", "Leopold I", "Leopold II", "Albert I", "Willem I"],
-["In welk jaar werd België onafhankelijk?", "1830", "1815", "1839", "1848"],
-["Op welke datum valt de Belgische nationale feestdag?", "21 juli", "11 juli", "15 november", "1 mei"],
-["Van welke gemeenschap is 11 juli de feestdag?", "Vlaamse Gemeenschap", "Franse Gemeenschap", "Duitstalige Gemeenschap", "Brussels Gewest"],
-["Wat zijn de kleuren van de Belgische vlag, van links naar rechts?", "Zwart, geel, rood", "Rood, geel, zwart", "Geel, zwart, rood", "Zwart, rood, geel"],
-["Welk dier is het symbool van Wallonië?", "Haan", "Leeuw", "Adelaar", "Everzwijn"],
-["Welke Belgische koning stierf in 1993?", "Boudewijn", "Albert I", "Leopold III", "Albert II"],
-["Welke Belgische koningin kwam in 1935 om bij een auto-ongeval?", "Astrid", "Elisabeth", "Fabiola", "Paola"],
-["Welke koning was persoonlijk eigenaar van de Congo-Vrijstaat?", "Leopold II", "Leopold I", "Albert I", "Boudewijn"],
-["In welk jaar werd Congo onafhankelijk?", "1960", "1958", "1962", "1965"],
-["Voor welke wereldtentoonstelling werd het Atomium gebouwd?", "Expo 58", "Expo 35", "Expo 67", "Expo 10"],
-["Hoe heet het beroemde Brusselse beeldje van een plassend jongetje?", "Manneken Pis", "Jeanneke Pis", "Zinneke Pis", "Brusselke"],
-["Wat is het hoogste punt van België?", "Signal de Botrange", "Kemmelberg", "Baraque de Fraiture", "Mont Rigi"],
-["Hoe lang is de Belgische kust ongeveer?", "67 km", "34 km", "120 km", "210 km"],
-["Welke zee ligt aan de Belgische kust?", "Noordzee", "Oostzee", "Ierse Zee", "Keltische Zee"],
-["Welke rivier stroomt door Antwerpen?", "Schelde", "Maas", "Leie", "Dender"],
-["Welke rivier stroomt door Luik en Namen?", "Maas", "Schelde", "Ourthe", "Dijle"],
-["Welke twee rivieren komen samen in Gent?", "Leie en Schelde", "Maas en Samber", "Dijle en Demer", "Nete en Rupel"],
-["In welke stad werd keizer Karel V geboren?", "Gent", "Brugge", "Mechelen", "Brussel"],
-["In welk jaar vond de Guldensporenslag plaats?", "1302", "1214", "1384", "1477"],
-["Bij welke Belgische gemeente verloor Napoleon zijn laatste veldslag?", "Waterloo", "Ligny", "Nijvel", "Quatre-Bras"],
-["In welke stad klinkt elke avond de Last Post onder de Menenpoort?", "Ieper", "Diksmuide", "Poperinge", "Nieuwpoort"],
-["Wat was de munt van België vóór de euro?", "Belgische frank", "Gulden", "Mark", "Ecu"],
-["Wat is de oudste universiteit van België?", "KU Leuven", "Universiteit Gent", "ULB", "Universiteit Antwerpen"],
-["Welke internationale organisatie heeft haar hoofdkwartier in Brussel?", "NAVO", "Verenigde Naties", "Wereldgezondheidsorganisatie", "OESO"],
-["Waar zetelt het Vlaams Parlement?", "Brussel", "Gent", "Antwerpen", "Mechelen"],
-["Welke Belg werd in 2009 de eerste vaste voorzitter van de Europese Raad?", "Herman Van Rompuy", "Guy Verhofstadt", "Charles Michel", "Yves Leterme"],
-["Welke taal spreekt men officieel in Eupen?", "Duits", "Frans", "Nederlands", "Luxemburgs"],
-["In welke provincie ligt de Duitstalige Gemeenschap?", "Luik", "Luxemburg", "Namen", "Limburg"],
-["Hoe heet de openbare omroep in Vlaanderen?", "VRT", "RTBF", "VTM", "NPO"],
-["In welke streek worden in België vooral appelen en peren geteeld?", "Haspengouw", "Kempen", "Westhoek", "Pajottenland"],
-["Waarvoor staat de stad Tienen vooral bekend?", "Suiker", "Bier", "Jenever", "Kant"],
-["Waarvoor staat de stad Hasselt bekend?", "Jenever", "Suiker", "Kant", "Mosterd"],
-["Uit welke stad komt de mattentaart?", "Geraardsbergen", "Lier", "Diest", "Tienen"],
-["Hoe heet het paarse, kegelvormige Gentse snoepje?", "Cuberdon", "Babelutte", "Mokatine", "Lukken"],
-["Van welke stad is waterzooi een typisch gerecht?", "Gent", "Brugge", "Luik", "Namen"],
-["Hoe noemen Franstalige Belgen witloof?", "Chicon", "Endive", "Poireau", "Navet"],
-["Welke lekkernij zou Jean Neuhaus in 1912 in Brussel hebben uitgevonden?", "Praline", "Speculoos", "Wafel", "Truffel"],
-["Welke abdij brouwt het trappistenbier Westvleteren?", "Sint-Sixtusabdij", "Abdij van Orval", "Abdij van Westmalle", "Abdij van Chimay"],
-["In welke gemeente ligt Pairi Daiza?", "Brugelette", "Bergen", "Aat", "Doornik"],
-["In welke deelgemeente ligt Bobbejaanland?", "Lichtaart", "Adinkerke", "Waver", "Ieper"],
-["In welke stad staat het Rubenshuis?", "Antwerpen", "Gent", "Brussel", "Mechelen"],
-["In welke stad hangt Het Lam Gods?", "Gent", "Brugge", "Antwerpen", "Leuven"],
-["Wie schilderden Het Lam Gods?", "De gebroeders Van Eyck", "Rubens en Van Dyck", "Pieter en Jan Bruegel", "Hans Memling en Gerard David"],
-["Wie schilderde De Boerenbruiloft?", "Pieter Bruegel de Oude", "Peter Paul Rubens", "Jan van Eyck", "James Ensor"],
-["Welke Belgische surrealist schilderde een pijp met 'Ceci n'est pas une pipe'?", "René Magritte", "Paul Delvaux", "James Ensor", "Salvador Dalí"],
-["Welke Belg vond de saxofoon uit?", "Adolphe Sax", "Zénobe Gramme", "Leo Baekeland", "Georges Lemaître"],
-["Welke Belgische priester en wetenschapper bedacht als eerste de oerknaltheorie?", "Georges Lemaître", "Adolphe Quetelet", "Christian de Duve", "François Englert"],
-["Welke in Gent geboren chemicus vond bakeliet uit?", "Leo Baekeland", "Ernest Solvay", "Zénobe Gramme", "Adolphe Sax"],
-["Wie schreef De Leeuw van Vlaanderen?", "Hendrik Conscience", "Guido Gezelle", "Hugo Claus", "Willem Elsschot"],
-["Wie schreef Het verdriet van België?", "Hugo Claus", "Tom Lanoye", "Louis Paul Boon", "Stijn Streuvels"],
-["Welke Belgische schrijver bedacht commissaris Maigret?", "Georges Simenon", "Hergé", "Amélie Nothomb", "Jean Ray"],
-["Welke beroemde detective van Agatha Christie is een Belg?", "Hercule Poirot", "Sherlock Holmes", "Jules Maigret", "Miss Marple"],
-["Wie tekende Kuifje?", "Hergé", "Willy Vandersteen", "Peyo", "Morris"],
-["Hoe heet het hondje van Kuifje?", "Bobbie", "Rataplan", "Pluto", "Bessy"],
-["Wie bedacht Suske en Wiske?", "Willy Vandersteen", "Hergé", "Marc Sleen", "Jef Nys"],
-["Wie tekende Nero?", "Marc Sleen", "Jef Nys", "Bob De Moor", "Merho"],
-["Wie bedacht Jommeke?", "Jef Nys", "Marc Sleen", "Merho", "Willy Vandersteen"],
-["Wie bedacht De Kiekeboes?", "Merho", "Jef Nys", "Marc Sleen", "Hec Leemans"],
-["Wie bedacht De Smurfen?", "Peyo", "Hergé", "Franquin", "Morris"],
-["Wie bedacht Lucky Luke?", "Morris", "Peyo", "Hergé", "Franquin"],
-["Welke Belgische zanger scoorde een wereldhit met Alors on danse?", "Stromae", "Arno", "Jacques Brel", "Salvatore Adamo"],
-["Welke Belgische zanger zong Ne me quitte pas?", "Jacques Brel", "Salvatore Adamo", "Arno", "Stromae"],
-["Welke Belgische zangeres won in 1986 het Eurovisiesongfestival?", "Sandra Kim", "Lara Fabian", "Axelle Red", "Natalia"],
-["In welke gemeente vindt Tomorrowland plaats?", "Boom", "Werchter", "Dour", "Kiewit"],
-["In welke gemeente vindt Rock Werchter plaats?", "Rotselaar", "Boom", "Hasselt", "Dour"],
-["Welke Belgische regisseur maakte de film Close?", "Lukas Dhont", "Felix Van Groeningen", "Michaël R. Roskam", "Adil El Arbi"],
-["Welke Belgische acteur speelde de hoofdrol in Rundskop?", "Matthias Schoenaerts", "Jeroen Perceval", "Kevin Janssens", "Koen De Bouw"],
-["Wat is de bijnaam van de Belgische nationale voetbalploeg?", "Rode Duivels", "Rode Leeuwen", "Rode Vlammen", "Zwarte Duivels"],
-["Wat is de bijnaam van de Belgische nationale hockeyploeg bij de mannen?", "Red Lions", "Red Panthers", "Red Devils", "Red Dragons"],
-["Wat is de bijnaam van de Belgische vrouwenvoetbalploeg?", "Red Flames", "Red Panthers", "Belgian Cats", "Red Lions"],
-["In welke sport komen de Belgian Cats uit?", "Basketbal", "Volleybal", "Hockey", "Handbal"],
-["Welke Belgische voetbalclub heeft de meeste landstitels?", "RSC Anderlecht", "Club Brugge", "Standard Luik", "KRC Genk"],
-["Welke Belgische wielrenner kreeg de bijnaam 'De Kannibaal'?", "Eddy Merckx", "Rik Van Looy", "Roger De Vlaeminck", "Tom Boonen"],
-["Hoe vaak won Eddy Merckx de Tour de France?", "5", "4", "6", "3"],
-["Welke wielerkoers heeft als bijnaam 'Vlaanderens Mooiste'?", "Ronde van Vlaanderen", "Gent-Wevelgem", "Omloop Het Nieuwsblad", "Dwars door Vlaanderen"],
-["Welke Belg won op de Spelen van Parijs 2024 zowel de tijdrit als de wegrit?", "Remco Evenepoel", "Wout van Aert", "Jasper Philipsen", "Tim Wellens"],
-["Welke Belgische atlete won drie keer olympisch goud op de zevenkamp?", "Nafissatou Thiam", "Kim Gevaert", "Tia Hellebaut", "Noor Vidts"],
-["Welke Belgische tennisster won zeven grandslamtitels in het enkelspel?", "Justine Henin", "Kim Clijsters", "Elise Mertens", "Yanina Wickmayer"],
-["In welke Belgische stad werd F1-kampioen Max Verstappen geboren?", "Hasselt", "Genk", "Maaseik", "Antwerpen"],
-["Op welk circuit wordt de Grote Prijs van België Formule 1 gereden?", "Spa-Francorchamps", "Zolder", "Nivelles", "Chimay"],
-["Hoeveel spelers per ploeg staan er bij voetbal op het veld?", "11", "10", "12", "9"],
-["Hoeveel spelers per ploeg staan er bij volleybal op het veld?", "6", "5", "7", "8"],
-["Hoeveel spelers per ploeg staan er bij basketbal op het veld?", "5", "6", "4", "7"],
-["Hoeveel minuten duurt een voetbalmatch zonder extra tijd?", "90", "80", "100", "120"],
-["Welk land werd in 2022 wereldkampioen voetbal?", "Argentinië", "Frankrijk", "Kroatië", "Brazilië"],
-["Welk land werd het vaakst wereldkampioen voetbal?", "Brazilië", "Duitsland", "Italië", "Argentinië"],
-["Waar vinden de Olympische Zomerspelen van 2028 plaats?", "Los Angeles", "Brisbane", "Parijs", "Rome"],
-["Op welke ondergrond wordt Roland Garros gespeeld?", "Gravel", "Gras", "Hardcourt", "Tapijt"],
-["Hoe lang is een marathon?", "42,195 km", "40 km", "42 km", "45,5 km"],
-["Welke trui draagt de beste klimmer in de Tour de France?", "Bolletjestrui", "Groene trui", "Witte trui", "Gele trui"],
-["Hoeveel holes telt een standaard golfbaan?", "18", "9", "12", "21"],
-["In welke sport gebruik je een shuttle?", "Badminton", "Squash", "Padel", "Tafeltennis"],
-["Wat is de hoogste score met drie pijlen in darts?", "180", "150", "170", "200"],
-["Wat is de hoogste standaardbreak bij snooker?", "147", "155", "140", "180"],
-["Hoeveel ringen staan er in het olympisch logo?", "5", "4", "6", "7"],
-["Hoe vaak worden de Olympische Zomerspelen georganiseerd?", "Om de 4 jaar", "Om de 2 jaar", "Om de 3 jaar", "Om de 5 jaar"],
-["Hoeveel punten levert een touchdown op in American football, zonder extra punt?", "6", "7", "3", "5"],
-["Wat is de hoofdstad van Australië?", "Canberra", "Sydney", "Melbourne", "Perth"],
-["Wat is de hoofdstad van Canada?", "Ottawa", "Toronto", "Vancouver", "Montreal"],
-["Wat is de hoofdstad van Turkije?", "Ankara", "Istanboel", "Izmir", "Antalya"],
-["Wat is de hoofdstad van Zwitserland?", "Bern", "Zürich", "Genève", "Bazel"],
-["Wat is de hoofdstad van Brazilië?", "Brasília", "Rio de Janeiro", "São Paulo", "Salvador"],
-["Wat is de hoofdstad van Nieuw-Zeeland?", "Wellington", "Auckland", "Christchurch", "Queenstown"],
-["Wat is de hoofdstad van Marokko?", "Rabat", "Casablanca", "Marrakesh", "Fez"],
-["Wat is de hoofdstad van Vietnam?", "Hanoi", "Ho Chi Minhstad", "Da Nang", "Hue"],
-["Wat is de hoofdstad van Polen?", "Warschau", "Krakau", "Gdańsk", "Poznań"],
-["Wat is de hoofdstad van Schotland?", "Edinburgh", "Glasgow", "Aberdeen", "Dundee"],
-["Wat is de hoofdstad van Nigeria?", "Abuja", "Lagos", "Kano", "Ibadan"],
-["Wat is de hoofdstad van Kenia?", "Nairobi", "Mombasa", "Kampala", "Addis Abeba"],
-["Wat is de hoofdstad van Colombia?", "Bogota", "Medellín", "Cali", "Caracas"],
-["Wat is de hoofdstad van Noorwegen?", "Oslo", "Bergen", "Stockholm", "Kopenhagen"],
-["Wat is de hoofdstad van IJsland?", "Reykjavik", "Oslo", "Helsinki", "Nuuk"],
-["Wat is de hoofdstad van Kroatië?", "Zagreb", "Split", "Dubrovnik", "Belgrado"],
-["Wat is de hoofdstad van Pakistan?", "Islamabad", "Karachi", "Lahore", "Peshawar"],
-["Wat is het kleinste land ter wereld?", "Vaticaanstad", "Monaco", "San Marino", "Liechtenstein"],
-["Wat is qua oppervlakte het grootste land ter wereld?", "Rusland", "Canada", "China", "Verenigde Staten"],
-["Welk land heeft de meeste inwoners?", "India", "China", "Verenigde Staten", "Indonesië"],
-["Welk EU-land telt de meeste inwoners?", "Duitsland", "Frankrijk", "Italië", "Spanje"],
-["Hoeveel lidstaten telt de Europese Unie?", "27", "28", "25", "30"],
-["Welk van deze landen is geen lid van de Europese Unie?", "Noorwegen", "Zweden", "Finland", "Denemarken"],
-["Welke rivier wordt meestal als de langste ter wereld beschouwd?", "Nijl", "Amazone", "Yangtze", "Mississippi"],
-["Wat is de langste rivier van Europa?", "Wolga", "Donau", "Rijn", "Dnjepr"],
-["Welke rivier stroomt door Wenen en Boedapest?", "Donau", "Rijn", "Elbe", "Moldau"],
-["Welke rivier stroomt door Parijs?", "Seine", "Loire", "Rhône", "Marne"],
-["Welke rivier stroomt door Londen?", "Theems", "Severn", "Trent", "Mersey"],
-["Wat is de hoogste berg ter wereld?", "Mount Everest", "K2", "Kangchenjunga", "Mont Blanc"],
-["Wat is de hoogste berg van Afrika?", "Kilimanjaro", "Mount Kenya", "Toubkal", "Ruwenzori"],
-["Welk gebergte ligt tussen Spanje en Frankrijk?", "Pyreneeën", "Alpen", "Apennijnen", "Karpaten"],
-["Wat is de grootste oceaan ter wereld?", "Grote Oceaan", "Atlantische Oceaan", "Indische Oceaan", "Noordelijke IJszee"],
-["Wat is de grootste hete woestijn ter wereld?", "Sahara", "Gobi", "Kalahari", "Arabische woestijn"],
-["In welke zee blijf je drijven omdat ze zo zout is?", "Dode Zee", "Rode Zee", "Kaspische Zee", "Zwarte Zee"],
-["Welke zeestraat scheidt Europa van Afrika?", "Straat van Gibraltar", "Bosporus", "Straat van Dover", "Straat van Messina"],
-["Welke stad ligt op twee continenten?", "Istanboel", "Caïro", "Moskou", "Athene"],
-["Welke watervallen liggen op de grens van de VS en Canada?", "Niagarawatervallen", "Victoriawatervallen", "Iguaçuwatervallen", "Angelwatervallen"],
-["In welk land ligt Machu Picchu?", "Peru", "Mexico", "Chili", "Bolivia"],
-["In welk land staat de Taj Mahal?", "India", "Pakistan", "Iran", "Bangladesh"],
-["In welk land ligt de rotsstad Petra?", "Jordanië", "Egypte", "Israël", "Syrië"],
-["In welke stad staat de Sagrada Família?", "Barcelona", "Madrid", "Sevilla", "Valencia"],
-["In welke stad staat het Colosseum?", "Rome", "Athene", "Napels", "Verona"],
-["In welke stad staat de Akropolis?", "Athene", "Rome", "Istanboel", "Thessaloniki"],
-["In welk land ligt Transsylvanië?", "Roemenië", "Hongarije", "Bulgarije", "Moldavië"],
-["Op welk eiland ligt Palermo?", "Sicilië", "Sardinië", "Corsica", "Malta"],
-["Welk land heeft de vorm van een laars?", "Italië", "Griekenland", "Portugal", "Chili"],
-["Welk land in Zuid-Amerika is heel lang en smal?", "Chili", "Argentinië", "Peru", "Ecuador"],
-["Hoeveel staten tellen de Verenigde Staten?", "50", "48", "51", "52"],
-["Welke Amerikaanse staat is het grootst qua oppervlakte?", "Alaska", "Texas", "Californië", "Montana"],
-["Welk land heeft de langste kustlijn ter wereld?", "Canada", "Rusland", "Australië", "Noorwegen"],
-["Hoeveel tijdzones heeft Rusland?", "11", "9", "7", "13"],
-["Welke taal spreekt men in Brazilië?", "Portugees", "Spaans", "Frans", "Italiaans"],
-["Wat is de munteenheid van Japan?", "Yen", "Yuan", "Won", "Ringgit"],
-["Wat is de munteenheid van het Verenigd Koninkrijk?", "Pond sterling", "Euro", "Dollar", "Kroon"],
-["Wat is de munteenheid van Zwitserland?", "Zwitserse frank", "Euro", "Kroon", "Mark"],
-["Wat is de munteenheid van Polen?", "Zloty", "Forint", "Kroon", "Lei"],
-["Wat is het scheikundige symbool voor goud?", "Au", "Ag", "Go", "Gd"],
-["Voor welk element staat het symbool Fe?", "IJzer", "Fluor", "Fermium", "Lood"],
-["Voor welk element staat het symbool Pb?", "Lood", "Platina", "Fosfor", "Palladium"],
-["Voor welk element staat het symbool O?", "Zuurstof", "Goud", "Osmium", "Ozon"],
-["Wat is de scheikundige formule van keukenzout?", "NaCl", "KCl", "NaOH", "HCl"],
-["Wat is de formule van koolstofdioxide?", "CO2", "CO", "C2O", "O2C"],
-["Welk gas komt het meest voor in de lucht?", "Stikstof", "Zuurstof", "Koolstofdioxide", "Argon"],
-["Welk gas nemen planten op voor fotosynthese?", "Koolstofdioxide", "Zuurstof", "Stikstof", "Helium"],
-["Welk metaal is vloeibaar bij kamertemperatuur?", "Kwik", "Lood", "Tin", "Aluminium"],
-["Wat is het hardste natuurlijke materiaal?", "Diamant", "Graniet", "Staal", "Kwarts"],
-["Wat is de pH-waarde van zuiver water?", "7", "0", "14", "1"],
-["Hoeveel graden Celsius is het absolute nulpunt?", "-273,15", "-100", "-459,67", "-373,15"],
-["Bij hoeveel graden Celsius kookt water op zeeniveau?", "100", "90", "110", "120"],
-["Hoeveel planeten telt ons zonnestelsel?", "8", "9", "7", "10"],
-["Wat is de grootste planeet van ons zonnestelsel?", "Jupiter", "Saturnus", "Neptunus", "Uranus"],
-["Welke planeet staat het dichtst bij de zon?", "Mercurius", "Venus", "Mars", "Aarde"],
-["Welke planeet wordt de rode planeet genoemd?", "Mars", "Venus", "Jupiter", "Mercurius"],
-["Welke planeet heeft de bekendste ringen?", "Saturnus", "Jupiter", "Uranus", "Neptunus"],
-["Hoe lang doet zonlicht er ongeveer over om de aarde te bereiken?", "8 minuten", "8 seconden", "1 uur", "1 dag"],
-["Hoe snel gaat licht ongeveer?", "300.000 km per seconde", "30.000 km per seconde", "3.000 km per seconde", "3 miljoen km per seconde"],
-["Wie bedacht de relativiteitstheorie?", "Albert Einstein", "Isaac Newton", "Niels Bohr", "Stephen Hawking"],
-["Wie formuleerde de wet van de zwaartekracht?", "Isaac Newton", "Galileo Galilei", "Albert Einstein", "Johannes Kepler"],
-["Wie ontdekte penicilline?", "Alexander Fleming", "Louis Pasteur", "Marie Curie", "Robert Koch"],
-["Wie won als eerste persoon twee Nobelprijzen?", "Marie Curie", "Albert Einstein", "Linus Pauling", "Niels Bohr"],
-["Hoeveel botten heeft een volwassen mens?", "206", "186", "226", "256"],
-["Wat is het langste bot in het menselijk lichaam?", "Dijbeen", "Scheenbeen", "Opperarmbeen", "Kuitbeen"],
-["Wat is het grootste orgaan van het menselijk lichaam?", "Huid", "Lever", "Longen", "Hersenen"],
-["Hoeveel kamers heeft het menselijk hart?", "4", "2", "3", "6"],
-["Welk orgaan maakt insuline aan?", "Alvleesklier", "Lever", "Nieren", "Maag"],
-["Hoeveel chromosomen heeft een mens normaal?", "46", "23", "44", "48"],
-["Welke bloedgroep is de universele donor?", "O negatief", "AB positief", "A negatief", "B positief"],
-["Hoeveel tanden heeft een volwassene, verstandskiezen meegeteld?", "32", "28", "30", "36"],
-["Wat meet je in hertz?", "Frequentie", "Kracht", "Vermogen", "Druk"],
-["Wat meet je in watt?", "Vermogen", "Energie", "Spanning", "Stroomsterkte"],
-["Wat meet een barometer?", "Luchtdruk", "Temperatuur", "Luchtvochtigheid", "Windsnelheid"],
-["Welke kleur krijg je als je blauwe en gele verf mengt?", "Groen", "Paars", "Oranje", "Bruin"],
-["Wat is het snelste landdier?", "Jachtluipaard", "Leeuw", "Gazelle", "Paard"],
-["Wat is het grootste dier ter wereld?", "Blauwe vinvis", "Afrikaanse olifant", "Potvis", "Walvishaai"],
-["Welk van deze dieren is een zoogdier?", "Dolfijn", "Haai", "Pinguïn", "Krokodil"],
-["Hoeveel harten heeft een octopus?", "3", "1", "2", "8"],
-["Welke vogel kan achteruit vliegen?", "Kolibrie", "Zwaluw", "Valk", "Specht"],
-["Hoe heet een jong van een kangoeroe?", "Joey", "Kalf", "Welp", "Pup"],
-["Welk zoogdier kan echt vliegen?", "Vleermuis", "Vliegende eekhoorn", "Suikereekhoorn", "Vliegende maki"],
-["Wat eet een reuzenpanda vooral?", "Bamboe", "Eucalyptus", "Vis", "Bessen"],
-["Hoeveel poten heeft een insect?", "6", "8", "4", "10"],
-["Hoeveel poten heeft een spin?", "8", "6", "10", "12"],
-["Welke vogel is het bekendste symbool van vrede?", "Duif", "Zwaan", "Adelaar", "Ooievaar"],
-["In welk jaar begon de Eerste Wereldoorlog?", "1914", "1912", "1916", "1918"],
-["In welk jaar eindigde de Tweede Wereldoorlog in Europa?", "1945", "1944", "1946", "1943"],
-["In welk jaar viel de Berlijnse Muur?", "1989", "1991", "1987", "1990"],
-["In welk jaar zette de eerste mens voet op de maan?", "1969", "1965", "1972", "1959"],
-["Wie was de eerste mens op de maan?", "Neil Armstrong", "Buzz Aldrin", "Joeri Gagarin", "Michael Collins"],
-["In welk jaar bereikte Columbus Amerika?", "1492", "1498", "1453", "1519"],
-["In welk jaar begon de Franse Revolutie?", "1789", "1776", "1799", "1815"],
-["Welk schip zonk in 1912 na een botsing met een ijsberg?", "Titanic", "Lusitania", "Britannic", "Bismarck"],
-["Welke Romeinse leider werd in 44 voor Christus vermoord?", "Julius Caesar", "Augustus", "Nero", "Caligula"],
-["Welke Franse koningin werd in 1793 onthoofd?", "Marie-Antoinette", "Catharina de' Medici", "Joséphine", "Anna van Oostenrijk"],
-["Wie publiceerde in 1517 zijn 95 stellingen?", "Maarten Luther", "Johannes Calvijn", "Erasmus", "Zwingli"],
-["Welk graf ontdekte Howard Carter in 1922?", "Dat van Toetanchamon", "Dat van Ramses II", "Dat van Cleopatra", "Dat van Cheops"],
-["Welk van de zeven wereldwonderen van de oudheid bestaat nog?", "Piramide van Gizeh", "Vuurtoren van Alexandrië", "Kolossus van Rhodos", "Hangende tuinen van Babylon"],
-["Wie was de eerste vrouwelijke premier van het Verenigd Koninkrijk?", "Margaret Thatcher", "Theresa May", "Liz Truss", "Queen Victoria"],
-["Welke Amerikaanse president werd in 1963 vermoord in Dallas?", "John F. Kennedy", "Abraham Lincoln", "Richard Nixon", "Lyndon B. Johnson"],
-["Wie was de eerste president van de Verenigde Staten?", "George Washington", "Abraham Lincoln", "Thomas Jefferson", "John Adams"],
-["Van welk land werd Nelson Mandela president?", "Zuid-Afrika", "Zimbabwe", "Kenia", "Namibië"],
-["In welk jaar vond de kernramp van Tsjernobyl plaats?", "1986", "1979", "1991", "1984"],
-["Wie leidde de Sovjet-Unie toen de Berlijnse Muur viel?", "Michail Gorbatsjov", "Boris Jeltsin", "Leonid Brezjnev", "Vladimir Poetin"],
-["Wie schreef het dagboek dat bekend werd als Het Achterhuis?", "Anne Frank", "Etty Hillesum", "Sophie Scholl", "Corrie ten Boom"],
-["In welk jaar kwamen de euromunten en -biljetten in omloop?", "2002", "1999", "2001", "2000"],
-["Wie schilderde de Mona Lisa?", "Leonardo da Vinci", "Michelangelo", "Rafaël", "Botticelli"],
-["Wie schilderde De Sterrennacht?", "Vincent van Gogh", "Claude Monet", "Paul Gauguin", "Edvard Munch"],
-["Wie schilderde De Schreeuw?", "Edvard Munch", "Vincent van Gogh", "Gustav Klimt", "Egon Schiele"],
-["Wie maakte het beeld De Denker?", "Auguste Rodin", "Michelangelo", "Constantin Brâncuși", "Donatello"],
-["Wie componeerde Für Elise?", "Beethoven", "Mozart", "Bach", "Chopin"],
-["Wie componeerde De vier jaargetijden?", "Antonio Vivaldi", "Johann Sebastian Bach", "Joseph Haydn", "Georg Friedrich Händel"],
-["Welke band zong Bohemian Rhapsody?", "Queen", "The Rolling Stones", "Led Zeppelin", "The Beatles"],
-["Met welk nummer won ABBA in 1974 het Eurovisiesongfestival?", "Waterloo", "Dancing Queen", "Mamma Mia", "Fernando"],
-["Van welke band was John Lennon lid?", "The Beatles", "The Rolling Stones", "The Who", "The Kinks"],
-["Wie wordt 'The King of Pop' genoemd?", "Michael Jackson", "Elvis Presley", "Prince", "Justin Timberlake"],
-["Wie schreef Romeo en Julia?", "William Shakespeare", "Charles Dickens", "Goethe", "Molière"],
-["Wie schreef de Harry Potter-boeken?", "J.K. Rowling", "J.R.R. Tolkien", "Roald Dahl", "C.S. Lewis"],
-["Hoe heet de toverschool in Harry Potter in de Nederlandse vertaling?", "Zweinstein", "Zwadderich", "Griffoendor", "Huffelpuf"],
-["Wie schreef De kleine prins?", "Antoine de Saint-Exupéry", "Victor Hugo", "Albert Camus", "Jules Verne"],
-["Welke schrijver bedacht Sherlock Holmes?", "Arthur Conan Doyle", "Agatha Christie", "Edgar Allan Poe", "Charles Dickens"],
-["Welk instrument heeft meestal 88 toetsen?", "Piano", "Orgel", "Accordeon", "Klavecimbel"],
-["Hoeveel snaren heeft een standaard gitaar?", "6", "5", "7", "4"],
-["Welke taal heeft de meeste moedertaalsprekers?", "Chinees (Mandarijn)", "Engels", "Spaans", "Hindi"],
-["Wat is het hoofdingrediënt van guacamole?", "Avocado", "Kikkererwten", "Tomaat", "Aubergine"],
-["Uit welk land komt feta?", "Griekenland", "Italië", "Turkije", "Frankrijk"],
-["Uit welk land komt paella?", "Spanje", "Italië", "Portugal", "Mexico"],
-["Uit welk land komt sushi?", "Japan", "China", "Korea", "Thailand"],
-["Uit welk land komt de kaas parmezaan?", "Italië", "Frankrijk", "Zwitserland", "Spanje"],
-["Van welke plant komt tequila?", "Agave", "Cactus", "Suikerriet", "Maïs"],
-["Hoeveel is 7 keer 8?", "56", "54", "64", "48"],
-["Wat is de vierkantswortel van 144?", "12", "14", "11", "16"],
-["Wat is het Romeinse cijfer voor 50?", "L", "C", "D", "V"],
-["Hoeveel nullen telt een miljard?", "9", "6", "12", "10"],
-["Hoeveel seconden zitten er in een uur?", "3600", "360", "6000", "1800"],
-["Hoeveel minuten telt een dag?", "1440", "1240", "1600", "1200"],
-["Hoeveel uur zit er in een week?", "168", "144", "172", "160"],
-["Hoeveel dagen telt een schrikkeljaar?", "366", "365", "364", "367"],
-["Hoeveel zijden heeft een achthoek?", "8", "6", "10", "7"],
-["Hoeveel graden is een rechte hoek?", "90", "180", "45", "60"],
-["Hoeveel kaarten zitten er in een kaartspel zonder jokers?", "52", "54", "48", "56"],
-["Hoe schrijf je het getal 5 in het binaire stelsel?", "101", "110", "111", "100"],
-["Waar staat de afkorting www voor?", "World Wide Web", "World Wide Wireless", "Web World Wide", "Wide World Web"],
-["Met wie richtte Paul Allen Microsoft op?", "Bill Gates", "Steve Jobs", "Larry Page", "Steve Wozniak"],
-["In welk jaar werd Facebook opgericht?", "2004", "2001", "2007", "2010"],
-["Waar staat btw voor?", "Belasting over de toegevoegde waarde", "Bruto totale waarde", "Belasting tegen winst", "Bedrijfstarief wet"],
-["Hoeveel kleuren heeft een regenboog volgens de klassieke indeling?", "7", "5", "6", "8"]
+["België", "Hoeveel provincies telt België?", "10", "9", "11", "12"],
+["België", "Wat is de hoofdstad van West-Vlaanderen?", "Brugge", "Kortrijk", "Oostende", "Roeselare"],
+["België", "Wat is de hoofdstad van Oost-Vlaanderen?", "Gent", "Aalst", "Sint-Niklaas", "Dendermonde"],
+["België", "Wat is de hoofdstad van de provincie Limburg?", "Hasselt", "Genk", "Tongeren", "Sint-Truiden"],
+["België", "Wat is de hoofdstad van Vlaams-Brabant?", "Leuven", "Vilvoorde", "Halle", "Aarschot"],
+["België", "Wat is de hoofdstad van Henegouwen?", "Bergen", "Charleroi", "Doornik", "La Louvière"],
+["België", "Wat is de hoofdstad van de provincie Luxemburg?", "Aarlen", "Bastenaken", "Marche-en-Famenne", "Neufchâteau"],
+["België", "Wat is de hoofdstad van Waals-Brabant?", "Waver", "Nijvel", "Ottignies", "Eigenbrakel"],
+["België", "Wat is qua oppervlakte de kleinste provincie van België?", "Waals-Brabant", "Vlaams-Brabant", "Limburg", "Antwerpen"],
+["België", "Wat is qua oppervlakte de grootste provincie van België?", "Luxemburg", "Luik", "Henegouwen", "Namen"],
+["België", "Hoeveel officiële landstalen heeft België?", "3", "2", "4", "1"],
+["België", "Hoeveel gewesten telt België?", "3", "2", "4", "5"],
+["België", "Met hoeveel landen deelt België een landgrens?", "4", "3", "5", "6"],
+["België", "Wie is sinds 2013 koning der Belgen?", "Filip", "Albert II", "Boudewijn", "Leopold III"],
+["België", "Wie is de troonopvolger van België?", "Prinses Elisabeth", "Prins Gabriël", "Prinses Eléonore", "Prins Emmanuel"],
+["België", "Wie was de eerste koning der Belgen?", "Leopold I", "Leopold II", "Albert I", "Willem I"],
+["België", "In welk jaar werd België onafhankelijk?", "1830", "1815", "1839", "1848"],
+["België", "Op welke datum valt de Belgische nationale feestdag?", "21 juli", "11 juli", "15 november", "1 mei"],
+["België", "Van welke gemeenschap is 11 juli de feestdag?", "Vlaamse Gemeenschap", "Franse Gemeenschap", "Duitstalige Gemeenschap", "Brussels Gewest"],
+["België", "Wat zijn de kleuren van de Belgische vlag, van links naar rechts?", "Zwart, geel, rood", "Rood, geel, zwart", "Geel, zwart, rood", "Zwart, rood, geel"],
+["België", "Welk dier is het symbool van Wallonië?", "Haan", "Leeuw", "Adelaar", "Everzwijn"],
+["België", "Welke Belgische koning stierf in 1993?", "Boudewijn", "Albert I", "Leopold III", "Albert II"],
+["België", "Welke Belgische koningin kwam in 1935 om bij een auto-ongeval?", "Astrid", "Elisabeth", "Fabiola", "Paola"],
+["België", "Welke koning was persoonlijk eigenaar van de Congo-Vrijstaat?", "Leopold II", "Leopold I", "Albert I", "Boudewijn"],
+["België", "In welk jaar werd Congo onafhankelijk?", "1960", "1958", "1962", "1965"],
+["België", "Voor welke wereldtentoonstelling werd het Atomium gebouwd?", "Expo 58", "Expo 35", "Expo 67", "Expo 10"],
+["België", "Hoe heet het beroemde Brusselse beeldje van een plassend jongetje?", "Manneken Pis", "Jeanneke Pis", "Zinneke Pis", "Brusselke"],
+["België", "Wat is het hoogste punt van België?", "Signal de Botrange", "Kemmelberg", "Baraque de Fraiture", "Mont Rigi"],
+["België", "Hoe lang is de Belgische kust ongeveer?", "67 km", "34 km", "120 km", "210 km"],
+["België", "Welke zee ligt aan de Belgische kust?", "Noordzee", "Oostzee", "Ierse Zee", "Keltische Zee"],
+["België", "Welke rivier stroomt door Antwerpen?", "Schelde", "Maas", "Leie", "Dender"],
+["België", "Welke rivier stroomt door Luik en Namen?", "Maas", "Schelde", "Ourthe", "Dijle"],
+["België", "Welke twee rivieren komen samen in Gent?", "Leie en Schelde", "Maas en Samber", "Dijle en Demer", "Nete en Rupel"],
+["België", "In welke stad werd keizer Karel V geboren?", "Gent", "Brugge", "Mechelen", "Brussel"],
+["België", "In welk jaar vond de Guldensporenslag plaats?", "1302", "1214", "1384", "1477"],
+["België", "Bij welke Belgische gemeente verloor Napoleon zijn laatste veldslag?", "Waterloo", "Ligny", "Nijvel", "Quatre-Bras"],
+["België", "In welke stad klinkt elke avond de Last Post onder de Menenpoort?", "Ieper", "Diksmuide", "Poperinge", "Nieuwpoort"],
+["België", "Wat was de munt van België vóór de euro?", "Belgische frank", "Gulden", "Mark", "Ecu"],
+["België", "Wat is de oudste universiteit van België?", "KU Leuven", "Universiteit Gent", "ULB", "Universiteit Antwerpen"],
+["België", "Welke internationale organisatie heeft haar hoofdkwartier in Brussel?", "NAVO", "Verenigde Naties", "Wereldgezondheidsorganisatie", "OESO"],
+["België", "Waar zetelt het Vlaams Parlement?", "Brussel", "Gent", "Antwerpen", "Mechelen"],
+["België", "Welke Belg werd in 2009 de eerste vaste voorzitter van de Europese Raad?", "Herman Van Rompuy", "Guy Verhofstadt", "Charles Michel", "Yves Leterme"],
+["België", "Welke taal spreekt men officieel in Eupen?", "Duits", "Frans", "Nederlands", "Luxemburgs"],
+["België", "In welke provincie ligt de Duitstalige Gemeenschap?", "Luik", "Luxemburg", "Namen", "Limburg"],
+["België", "Hoe heet de openbare omroep in Vlaanderen?", "VRT", "RTBF", "VTM", "NPO"],
+["België", "In welke streek worden in België vooral appelen en peren geteeld?", "Haspengouw", "Kempen", "Westhoek", "Pajottenland"],
+["België", "Waarvoor staat de stad Tienen vooral bekend?", "Suiker", "Bier", "Jenever", "Kant"],
+["België", "Waarvoor staat de stad Hasselt bekend?", "Jenever", "Suiker", "Kant", "Mosterd"],
+["België", "Uit welke stad komt de mattentaart?", "Geraardsbergen", "Lier", "Diest", "Tienen"],
+["België", "Hoe heet het paarse, kegelvormige Gentse snoepje?", "Cuberdon", "Babelutte", "Mokatine", "Lukken"],
+["België", "Van welke stad is waterzooi een typisch gerecht?", "Gent", "Brugge", "Luik", "Namen"],
+["België", "Hoe noemen Franstalige Belgen witloof?", "Chicon", "Endive", "Poireau", "Navet"],
+["België", "Welke lekkernij zou Jean Neuhaus in 1912 in Brussel hebben uitgevonden?", "Praline", "Speculoos", "Wafel", "Truffel"],
+["België", "Welke abdij brouwt het trappistenbier Westvleteren?", "Sint-Sixtusabdij", "Abdij van Orval", "Abdij van Westmalle", "Abdij van Chimay"],
+["België", "In welke gemeente ligt Pairi Daiza?", "Brugelette", "Bergen", "Aat", "Doornik"],
+["België", "In welke deelgemeente ligt Bobbejaanland?", "Lichtaart", "Adinkerke", "Waver", "Ieper"],
+["België", "In welke stad staat het Rubenshuis?", "Antwerpen", "Gent", "Brussel", "Mechelen"],
+["België", "In welke stad hangt Het Lam Gods?", "Gent", "Brugge", "Antwerpen", "Leuven"],
+["België", "Wie schilderden Het Lam Gods?", "De gebroeders Van Eyck", "Rubens en Van Dyck", "Pieter en Jan Bruegel", "Hans Memling en Gerard David"],
+["België", "Wie schilderde De Boerenbruiloft?", "Pieter Bruegel de Oude", "Peter Paul Rubens", "Jan van Eyck", "James Ensor"],
+["België", "Welke Belgische surrealist schilderde een pijp met 'Ceci n'est pas une pipe'?", "René Magritte", "Paul Delvaux", "James Ensor", "Salvador Dalí"],
+["België", "Welke Belg vond de saxofoon uit?", "Adolphe Sax", "Zénobe Gramme", "Leo Baekeland", "Georges Lemaître"],
+["België", "Welke Belgische priester en wetenschapper bedacht als eerste de oerknaltheorie?", "Georges Lemaître", "Adolphe Quetelet", "Christian de Duve", "François Englert"],
+["België", "Welke in Gent geboren chemicus vond bakeliet uit?", "Leo Baekeland", "Ernest Solvay", "Zénobe Gramme", "Adolphe Sax"],
+["België", "Wie schreef De Leeuw van Vlaanderen?", "Hendrik Conscience", "Guido Gezelle", "Hugo Claus", "Willem Elsschot"],
+["België", "Wie schreef Het verdriet van België?", "Hugo Claus", "Tom Lanoye", "Louis Paul Boon", "Stijn Streuvels"],
+["België", "Welke Belgische schrijver bedacht commissaris Maigret?", "Georges Simenon", "Hergé", "Amélie Nothomb", "Jean Ray"],
+["België", "Welke beroemde detective van Agatha Christie is een Belg?", "Hercule Poirot", "Sherlock Holmes", "Jules Maigret", "Miss Marple"],
+["België", "Wie tekende Kuifje?", "Hergé", "Willy Vandersteen", "Peyo", "Morris"],
+["België", "Hoe heet het hondje van Kuifje?", "Bobbie", "Rataplan", "Pluto", "Bessy"],
+["België", "Wie bedacht Suske en Wiske?", "Willy Vandersteen", "Hergé", "Marc Sleen", "Jef Nys"],
+["België", "Wie tekende Nero?", "Marc Sleen", "Jef Nys", "Bob De Moor", "Merho"],
+["België", "Wie bedacht Jommeke?", "Jef Nys", "Marc Sleen", "Merho", "Willy Vandersteen"],
+["België", "Wie bedacht De Kiekeboes?", "Merho", "Jef Nys", "Marc Sleen", "Hec Leemans"],
+["België", "Wie bedacht De Smurfen?", "Peyo", "Hergé", "Franquin", "Morris"],
+["België", "Wie bedacht Lucky Luke?", "Morris", "Peyo", "Hergé", "Franquin"],
+["België", "Welke Belgische zanger scoorde een wereldhit met Alors on danse?", "Stromae", "Arno", "Jacques Brel", "Salvatore Adamo"],
+["België", "Welke Belgische zanger zong Ne me quitte pas?", "Jacques Brel", "Salvatore Adamo", "Arno", "Stromae"],
+["België", "Welke Belgische zangeres won in 1986 het Eurovisiesongfestival?", "Sandra Kim", "Lara Fabian", "Axelle Red", "Natalia"],
+["België", "In welke gemeente vindt Tomorrowland plaats?", "Boom", "Werchter", "Dour", "Kiewit"],
+["België", "In welke gemeente vindt Rock Werchter plaats?", "Rotselaar", "Boom", "Hasselt", "Dour"],
+["België", "Welke Belgische regisseur maakte de film Close?", "Lukas Dhont", "Felix Van Groeningen", "Michaël R. Roskam", "Adil El Arbi"],
+["België", "Welke Belgische acteur speelde de hoofdrol in Rundskop?", "Matthias Schoenaerts", "Jeroen Perceval", "Kevin Janssens", "Koen De Bouw"],
+["Sport", "Wat is de bijnaam van de Belgische nationale voetbalploeg?", "Rode Duivels", "Rode Leeuwen", "Rode Vlammen", "Zwarte Duivels"],
+["Sport", "Wat is de bijnaam van de Belgische nationale hockeyploeg bij de mannen?", "Red Lions", "Red Panthers", "Red Devils", "Red Dragons"],
+["Sport", "Wat is de bijnaam van de Belgische vrouwenvoetbalploeg?", "Red Flames", "Red Panthers", "Belgian Cats", "Red Lions"],
+["Sport", "In welke sport komen de Belgian Cats uit?", "Basketbal", "Volleybal", "Hockey", "Handbal"],
+["Sport", "Welke Belgische voetbalclub heeft de meeste landstitels?", "RSC Anderlecht", "Club Brugge", "Standard Luik", "KRC Genk"],
+["Sport", "Welke Belgische wielrenner kreeg de bijnaam 'De Kannibaal'?", "Eddy Merckx", "Rik Van Looy", "Roger De Vlaeminck", "Tom Boonen"],
+["Sport", "Hoe vaak won Eddy Merckx de Tour de France?", "5", "4", "6", "3"],
+["Sport", "Welke wielerkoers heeft als bijnaam 'Vlaanderens Mooiste'?", "Ronde van Vlaanderen", "Gent-Wevelgem", "Omloop Het Nieuwsblad", "Dwars door Vlaanderen"],
+["Sport", "Welke Belg won op de Spelen van Parijs 2024 zowel de tijdrit als de wegrit?", "Remco Evenepoel", "Wout van Aert", "Jasper Philipsen", "Tim Wellens"],
+["Sport", "Welke Belgische atlete won drie keer olympisch goud op de zevenkamp?", "Nafissatou Thiam", "Kim Gevaert", "Tia Hellebaut", "Noor Vidts"],
+["Sport", "Welke Belgische tennisster won zeven grandslamtitels in het enkelspel?", "Justine Henin", "Kim Clijsters", "Elise Mertens", "Yanina Wickmayer"],
+["Sport", "In welke Belgische stad werd F1-kampioen Max Verstappen geboren?", "Hasselt", "Genk", "Maaseik", "Antwerpen"],
+["Sport", "Op welk circuit wordt de Grote Prijs van België Formule 1 gereden?", "Spa-Francorchamps", "Zolder", "Nivelles", "Chimay"],
+["Sport", "Hoeveel spelers per ploeg staan er bij voetbal op het veld?", "11", "10", "12", "9"],
+["Sport", "Hoeveel spelers per ploeg staan er bij volleybal op het veld?", "6", "5", "7", "8"],
+["Sport", "Hoeveel spelers per ploeg staan er bij basketbal op het veld?", "5", "6", "4", "7"],
+["Sport", "Hoeveel minuten duurt een voetbalmatch zonder extra tijd?", "90", "80", "100", "120"],
+["Sport", "Welk land werd in 2022 wereldkampioen voetbal?", "Argentinië", "Frankrijk", "Kroatië", "Brazilië"],
+["Sport", "Welk land werd het vaakst wereldkampioen voetbal?", "Brazilië", "Duitsland", "Italië", "Argentinië"],
+["Sport", "Waar vinden de Olympische Zomerspelen van 2028 plaats?", "Los Angeles", "Brisbane", "Parijs", "Rome"],
+["Sport", "Op welke ondergrond wordt Roland Garros gespeeld?", "Gravel", "Gras", "Hardcourt", "Tapijt"],
+["Sport", "Hoe lang is een marathon?", "42,195 km", "40 km", "42 km", "45,5 km"],
+["Sport", "Welke trui draagt de beste klimmer in de Tour de France?", "Bolletjestrui", "Groene trui", "Witte trui", "Gele trui"],
+["Sport", "Hoeveel holes telt een standaard golfbaan?", "18", "9", "12", "21"],
+["Sport", "In welke sport gebruik je een shuttle?", "Badminton", "Squash", "Padel", "Tafeltennis"],
+["Sport", "Wat is de hoogste score met drie pijlen in darts?", "180", "150", "170", "200"],
+["Sport", "Wat is de hoogste standaardbreak bij snooker?", "147", "155", "140", "180"],
+["Sport", "Hoeveel ringen staan er in het olympisch logo?", "5", "4", "6", "7"],
+["Sport", "Hoe vaak worden de Olympische Zomerspelen georganiseerd?", "Om de 4 jaar", "Om de 2 jaar", "Om de 3 jaar", "Om de 5 jaar"],
+["Sport", "Hoeveel punten levert een touchdown op in American football, zonder extra punt?", "6", "7", "3", "5"],
+["Aardrijkskunde", "Wat is de hoofdstad van Australië?", "Canberra", "Sydney", "Melbourne", "Perth"],
+["Aardrijkskunde", "Wat is de hoofdstad van Canada?", "Ottawa", "Toronto", "Vancouver", "Montreal"],
+["Aardrijkskunde", "Wat is de hoofdstad van Turkije?", "Ankara", "Istanboel", "Izmir", "Antalya"],
+["Aardrijkskunde", "Wat is de hoofdstad van Zwitserland?", "Bern", "Zürich", "Genève", "Bazel"],
+["Aardrijkskunde", "Wat is de hoofdstad van Brazilië?", "Brasília", "Rio de Janeiro", "São Paulo", "Salvador"],
+["Aardrijkskunde", "Wat is de hoofdstad van Nieuw-Zeeland?", "Wellington", "Auckland", "Christchurch", "Queenstown"],
+["Aardrijkskunde", "Wat is de hoofdstad van Marokko?", "Rabat", "Casablanca", "Marrakesh", "Fez"],
+["Aardrijkskunde", "Wat is de hoofdstad van Vietnam?", "Hanoi", "Ho Chi Minhstad", "Da Nang", "Hue"],
+["Aardrijkskunde", "Wat is de hoofdstad van Polen?", "Warschau", "Krakau", "Gdańsk", "Poznań"],
+["Aardrijkskunde", "Wat is de hoofdstad van Schotland?", "Edinburgh", "Glasgow", "Aberdeen", "Dundee"],
+["Aardrijkskunde", "Wat is de hoofdstad van Nigeria?", "Abuja", "Lagos", "Kano", "Ibadan"],
+["Aardrijkskunde", "Wat is de hoofdstad van Kenia?", "Nairobi", "Mombasa", "Kampala", "Addis Abeba"],
+["Aardrijkskunde", "Wat is de hoofdstad van Colombia?", "Bogota", "Medellín", "Cali", "Caracas"],
+["Aardrijkskunde", "Wat is de hoofdstad van Noorwegen?", "Oslo", "Bergen", "Stockholm", "Kopenhagen"],
+["Aardrijkskunde", "Wat is de hoofdstad van IJsland?", "Reykjavik", "Oslo", "Helsinki", "Nuuk"],
+["Aardrijkskunde", "Wat is de hoofdstad van Kroatië?", "Zagreb", "Split", "Dubrovnik", "Belgrado"],
+["Aardrijkskunde", "Wat is de hoofdstad van Pakistan?", "Islamabad", "Karachi", "Lahore", "Peshawar"],
+["Aardrijkskunde", "Wat is het kleinste land ter wereld?", "Vaticaanstad", "Monaco", "San Marino", "Liechtenstein"],
+["Aardrijkskunde", "Wat is qua oppervlakte het grootste land ter wereld?", "Rusland", "Canada", "China", "Verenigde Staten"],
+["Aardrijkskunde", "Welk land heeft de meeste inwoners?", "India", "China", "Verenigde Staten", "Indonesië"],
+["Aardrijkskunde", "Welk EU-land telt de meeste inwoners?", "Duitsland", "Frankrijk", "Italië", "Spanje"],
+["Aardrijkskunde", "Hoeveel lidstaten telt de Europese Unie?", "27", "28", "25", "30"],
+["Aardrijkskunde", "Welk van deze landen is geen lid van de Europese Unie?", "Noorwegen", "Zweden", "Finland", "Denemarken"],
+["Aardrijkskunde", "Welke rivier wordt meestal als de langste ter wereld beschouwd?", "Nijl", "Amazone", "Yangtze", "Mississippi"],
+["Aardrijkskunde", "Wat is de langste rivier van Europa?", "Wolga", "Donau", "Rijn", "Dnjepr"],
+["Aardrijkskunde", "Welke rivier stroomt door Wenen en Boedapest?", "Donau", "Rijn", "Elbe", "Moldau"],
+["Aardrijkskunde", "Welke rivier stroomt door Parijs?", "Seine", "Loire", "Rhône", "Marne"],
+["Aardrijkskunde", "Welke rivier stroomt door Londen?", "Theems", "Severn", "Trent", "Mersey"],
+["Aardrijkskunde", "Wat is de hoogste berg ter wereld?", "Mount Everest", "K2", "Kangchenjunga", "Mont Blanc"],
+["Aardrijkskunde", "Wat is de hoogste berg van Afrika?", "Kilimanjaro", "Mount Kenya", "Toubkal", "Ruwenzori"],
+["Aardrijkskunde", "Welk gebergte ligt tussen Spanje en Frankrijk?", "Pyreneeën", "Alpen", "Apennijnen", "Karpaten"],
+["Aardrijkskunde", "Wat is de grootste oceaan ter wereld?", "Grote Oceaan", "Atlantische Oceaan", "Indische Oceaan", "Noordelijke IJszee"],
+["Aardrijkskunde", "Wat is de grootste hete woestijn ter wereld?", "Sahara", "Gobi", "Kalahari", "Arabische woestijn"],
+["Aardrijkskunde", "In welke zee blijf je drijven omdat ze zo zout is?", "Dode Zee", "Rode Zee", "Kaspische Zee", "Zwarte Zee"],
+["Aardrijkskunde", "Welke zeestraat scheidt Europa van Afrika?", "Straat van Gibraltar", "Bosporus", "Straat van Dover", "Straat van Messina"],
+["Aardrijkskunde", "Welke stad ligt op twee continenten?", "Istanboel", "Caïro", "Moskou", "Athene"],
+["Aardrijkskunde", "Welke watervallen liggen op de grens van de VS en Canada?", "Niagarawatervallen", "Victoriawatervallen", "Iguaçuwatervallen", "Angelwatervallen"],
+["Aardrijkskunde", "In welk land ligt Machu Picchu?", "Peru", "Mexico", "Chili", "Bolivia"],
+["Aardrijkskunde", "In welk land staat de Taj Mahal?", "India", "Pakistan", "Iran", "Bangladesh"],
+["Aardrijkskunde", "In welk land ligt de rotsstad Petra?", "Jordanië", "Egypte", "Israël", "Syrië"],
+["Aardrijkskunde", "In welke stad staat de Sagrada Família?", "Barcelona", "Madrid", "Sevilla", "Valencia"],
+["Aardrijkskunde", "In welke stad staat het Colosseum?", "Rome", "Athene", "Napels", "Verona"],
+["Aardrijkskunde", "In welke stad staat de Akropolis?", "Athene", "Rome", "Istanboel", "Thessaloniki"],
+["Aardrijkskunde", "In welk land ligt Transsylvanië?", "Roemenië", "Hongarije", "Bulgarije", "Moldavië"],
+["Aardrijkskunde", "Op welk eiland ligt Palermo?", "Sicilië", "Sardinië", "Corsica", "Malta"],
+["Aardrijkskunde", "Welk land heeft de vorm van een laars?", "Italië", "Griekenland", "Portugal", "Chili"],
+["Aardrijkskunde", "Welk land in Zuid-Amerika is heel lang en smal?", "Chili", "Argentinië", "Peru", "Ecuador"],
+["Aardrijkskunde", "Hoeveel staten tellen de Verenigde Staten?", "50", "48", "51", "52"],
+["Aardrijkskunde", "Welke Amerikaanse staat is het grootst qua oppervlakte?", "Alaska", "Texas", "Californië", "Montana"],
+["Aardrijkskunde", "Welk land heeft de langste kustlijn ter wereld?", "Canada", "Rusland", "Australië", "Noorwegen"],
+["Aardrijkskunde", "Hoeveel tijdzones heeft Rusland?", "11", "9", "7", "13"],
+["Aardrijkskunde", "Welke taal spreekt men in Brazilië?", "Portugees", "Spaans", "Frans", "Italiaans"],
+["Aardrijkskunde", "Wat is de munteenheid van Japan?", "Yen", "Yuan", "Won", "Ringgit"],
+["Aardrijkskunde", "Wat is de munteenheid van het Verenigd Koninkrijk?", "Pond sterling", "Euro", "Dollar", "Kroon"],
+["Aardrijkskunde", "Wat is de munteenheid van Zwitserland?", "Zwitserse frank", "Euro", "Kroon", "Mark"],
+["Aardrijkskunde", "Wat is de munteenheid van Polen?", "Zloty", "Forint", "Kroon", "Lei"],
+["Wetenschap & natuur", "Wat is het scheikundige symbool voor goud?", "Au", "Ag", "Go", "Gd"],
+["Wetenschap & natuur", "Voor welk element staat het symbool Fe?", "IJzer", "Fluor", "Fermium", "Lood"],
+["Wetenschap & natuur", "Voor welk element staat het symbool Pb?", "Lood", "Platina", "Fosfor", "Palladium"],
+["Wetenschap & natuur", "Voor welk element staat het symbool O?", "Zuurstof", "Goud", "Osmium", "Ozon"],
+["Wetenschap & natuur", "Wat is de scheikundige formule van keukenzout?", "NaCl", "KCl", "NaOH", "HCl"],
+["Wetenschap & natuur", "Wat is de formule van koolstofdioxide?", "CO2", "CO", "C2O", "O2C"],
+["Wetenschap & natuur", "Welk gas komt het meest voor in de lucht?", "Stikstof", "Zuurstof", "Koolstofdioxide", "Argon"],
+["Wetenschap & natuur", "Welk gas nemen planten op voor fotosynthese?", "Koolstofdioxide", "Zuurstof", "Stikstof", "Helium"],
+["Wetenschap & natuur", "Welk metaal is vloeibaar bij kamertemperatuur?", "Kwik", "Lood", "Tin", "Aluminium"],
+["Wetenschap & natuur", "Wat is het hardste natuurlijke materiaal?", "Diamant", "Graniet", "Staal", "Kwarts"],
+["Wetenschap & natuur", "Wat is de pH-waarde van zuiver water?", "7", "0", "14", "1"],
+["Wetenschap & natuur", "Hoeveel graden Celsius is het absolute nulpunt?", "-273,15", "-100", "-459,67", "-373,15"],
+["Wetenschap & natuur", "Bij hoeveel graden Celsius kookt water op zeeniveau?", "100", "90", "110", "120"],
+["Wetenschap & natuur", "Hoeveel planeten telt ons zonnestelsel?", "8", "9", "7", "10"],
+["Wetenschap & natuur", "Wat is de grootste planeet van ons zonnestelsel?", "Jupiter", "Saturnus", "Neptunus", "Uranus"],
+["Wetenschap & natuur", "Welke planeet staat het dichtst bij de zon?", "Mercurius", "Venus", "Mars", "Aarde"],
+["Wetenschap & natuur", "Welke planeet wordt de rode planeet genoemd?", "Mars", "Venus", "Jupiter", "Mercurius"],
+["Wetenschap & natuur", "Welke planeet heeft de bekendste ringen?", "Saturnus", "Jupiter", "Uranus", "Neptunus"],
+["Wetenschap & natuur", "Hoe lang doet zonlicht er ongeveer over om de aarde te bereiken?", "8 minuten", "8 seconden", "1 uur", "1 dag"],
+["Wetenschap & natuur", "Hoe snel gaat licht ongeveer?", "300.000 km per seconde", "30.000 km per seconde", "3.000 km per seconde", "3 miljoen km per seconde"],
+["Wetenschap & natuur", "Wie bedacht de relativiteitstheorie?", "Albert Einstein", "Isaac Newton", "Niels Bohr", "Stephen Hawking"],
+["Wetenschap & natuur", "Wie formuleerde de wet van de zwaartekracht?", "Isaac Newton", "Galileo Galilei", "Albert Einstein", "Johannes Kepler"],
+["Wetenschap & natuur", "Wie ontdekte penicilline?", "Alexander Fleming", "Louis Pasteur", "Marie Curie", "Robert Koch"],
+["Wetenschap & natuur", "Wie won als eerste persoon twee Nobelprijzen?", "Marie Curie", "Albert Einstein", "Linus Pauling", "Niels Bohr"],
+["Wetenschap & natuur", "Hoeveel botten heeft een volwassen mens?", "206", "186", "226", "256"],
+["Wetenschap & natuur", "Wat is het langste bot in het menselijk lichaam?", "Dijbeen", "Scheenbeen", "Opperarmbeen", "Kuitbeen"],
+["Wetenschap & natuur", "Wat is het grootste orgaan van het menselijk lichaam?", "Huid", "Lever", "Longen", "Hersenen"],
+["Wetenschap & natuur", "Hoeveel kamers heeft het menselijk hart?", "4", "2", "3", "6"],
+["Wetenschap & natuur", "Welk orgaan maakt insuline aan?", "Alvleesklier", "Lever", "Nieren", "Maag"],
+["Wetenschap & natuur", "Hoeveel chromosomen heeft een mens normaal?", "46", "23", "44", "48"],
+["Wetenschap & natuur", "Welke bloedgroep is de universele donor?", "O negatief", "AB positief", "A negatief", "B positief"],
+["Wetenschap & natuur", "Hoeveel tanden heeft een volwassene, verstandskiezen meegeteld?", "32", "28", "30", "36"],
+["Wetenschap & natuur", "Wat meet je in hertz?", "Frequentie", "Kracht", "Vermogen", "Druk"],
+["Wetenschap & natuur", "Wat meet je in watt?", "Vermogen", "Energie", "Spanning", "Stroomsterkte"],
+["Wetenschap & natuur", "Wat meet een barometer?", "Luchtdruk", "Temperatuur", "Luchtvochtigheid", "Windsnelheid"],
+["Wetenschap & natuur", "Welke kleur krijg je als je blauwe en gele verf mengt?", "Groen", "Paars", "Oranje", "Bruin"],
+["Wetenschap & natuur", "Wat is het snelste landdier?", "Jachtluipaard", "Leeuw", "Gazelle", "Paard"],
+["Wetenschap & natuur", "Wat is het grootste dier ter wereld?", "Blauwe vinvis", "Afrikaanse olifant", "Potvis", "Walvishaai"],
+["Wetenschap & natuur", "Welk van deze dieren is een zoogdier?", "Dolfijn", "Haai", "Pinguïn", "Krokodil"],
+["Wetenschap & natuur", "Hoeveel harten heeft een octopus?", "3", "1", "2", "8"],
+["Wetenschap & natuur", "Welke vogel kan achteruit vliegen?", "Kolibrie", "Zwaluw", "Valk", "Specht"],
+["Wetenschap & natuur", "Hoe heet een jong van een kangoeroe?", "Joey", "Kalf", "Welp", "Pup"],
+["Wetenschap & natuur", "Welk zoogdier kan echt vliegen?", "Vleermuis", "Vliegende eekhoorn", "Suikereekhoorn", "Vliegende maki"],
+["Wetenschap & natuur", "Wat eet een reuzenpanda vooral?", "Bamboe", "Eucalyptus", "Vis", "Bessen"],
+["Wetenschap & natuur", "Hoeveel poten heeft een insect?", "6", "8", "4", "10"],
+["Wetenschap & natuur", "Hoeveel poten heeft een spin?", "8", "6", "10", "12"],
+["Wetenschap & natuur", "Welke vogel is het bekendste symbool van vrede?", "Duif", "Zwaan", "Adelaar", "Ooievaar"],
+["Geschiedenis", "In welk jaar begon de Eerste Wereldoorlog?", "1914", "1912", "1916", "1918"],
+["Geschiedenis", "In welk jaar eindigde de Tweede Wereldoorlog in Europa?", "1945", "1944", "1946", "1943"],
+["Geschiedenis", "In welk jaar viel de Berlijnse Muur?", "1989", "1991", "1987", "1990"],
+["Geschiedenis", "In welk jaar zette de eerste mens voet op de maan?", "1969", "1965", "1972", "1959"],
+["Geschiedenis", "Wie was de eerste mens op de maan?", "Neil Armstrong", "Buzz Aldrin", "Joeri Gagarin", "Michael Collins"],
+["Geschiedenis", "In welk jaar bereikte Columbus Amerika?", "1492", "1498", "1453", "1519"],
+["Geschiedenis", "In welk jaar begon de Franse Revolutie?", "1789", "1776", "1799", "1815"],
+["Geschiedenis", "Welk schip zonk in 1912 na een botsing met een ijsberg?", "Titanic", "Lusitania", "Britannic", "Bismarck"],
+["Geschiedenis", "Welke Romeinse leider werd in 44 voor Christus vermoord?", "Julius Caesar", "Augustus", "Nero", "Caligula"],
+["Geschiedenis", "Welke Franse koningin werd in 1793 onthoofd?", "Marie-Antoinette", "Catharina de' Medici", "Joséphine", "Anna van Oostenrijk"],
+["Geschiedenis", "Wie publiceerde in 1517 zijn 95 stellingen?", "Maarten Luther", "Johannes Calvijn", "Erasmus", "Zwingli"],
+["Geschiedenis", "Welk graf ontdekte Howard Carter in 1922?", "Dat van Toetanchamon", "Dat van Ramses II", "Dat van Cleopatra", "Dat van Cheops"],
+["Geschiedenis", "Welk van de zeven wereldwonderen van de oudheid bestaat nog?", "Piramide van Gizeh", "Vuurtoren van Alexandrië", "Kolossus van Rhodos", "Hangende tuinen van Babylon"],
+["Geschiedenis", "Wie was de eerste vrouwelijke premier van het Verenigd Koninkrijk?", "Margaret Thatcher", "Theresa May", "Liz Truss", "Queen Victoria"],
+["Geschiedenis", "Welke Amerikaanse president werd in 1963 vermoord in Dallas?", "John F. Kennedy", "Abraham Lincoln", "Richard Nixon", "Lyndon B. Johnson"],
+["Geschiedenis", "Wie was de eerste president van de Verenigde Staten?", "George Washington", "Abraham Lincoln", "Thomas Jefferson", "John Adams"],
+["Geschiedenis", "Van welk land werd Nelson Mandela president?", "Zuid-Afrika", "Zimbabwe", "Kenia", "Namibië"],
+["Geschiedenis", "In welk jaar vond de kernramp van Tsjernobyl plaats?", "1986", "1979", "1991", "1984"],
+["Geschiedenis", "Wie leidde de Sovjet-Unie toen de Berlijnse Muur viel?", "Michail Gorbatsjov", "Boris Jeltsin", "Leonid Brezjnev", "Vladimir Poetin"],
+["Geschiedenis", "Wie schreef het dagboek dat bekend werd als Het Achterhuis?", "Anne Frank", "Etty Hillesum", "Sophie Scholl", "Corrie ten Boom"],
+["Geschiedenis", "In welk jaar kwamen de euromunten en -biljetten in omloop?", "2002", "1999", "2001", "2000"],
+["Cultuur & eten", "Wie schilderde de Mona Lisa?", "Leonardo da Vinci", "Michelangelo", "Rafaël", "Botticelli"],
+["Cultuur & eten", "Wie schilderde De Sterrennacht?", "Vincent van Gogh", "Claude Monet", "Paul Gauguin", "Edvard Munch"],
+["Cultuur & eten", "Wie schilderde De Schreeuw?", "Edvard Munch", "Vincent van Gogh", "Gustav Klimt", "Egon Schiele"],
+["Cultuur & eten", "Wie maakte het beeld De Denker?", "Auguste Rodin", "Michelangelo", "Constantin Brâncuși", "Donatello"],
+["Cultuur & eten", "Wie componeerde Für Elise?", "Beethoven", "Mozart", "Bach", "Chopin"],
+["Cultuur & eten", "Wie componeerde De vier jaargetijden?", "Antonio Vivaldi", "Johann Sebastian Bach", "Joseph Haydn", "Georg Friedrich Händel"],
+["Cultuur & eten", "Welke band zong Bohemian Rhapsody?", "Queen", "The Rolling Stones", "Led Zeppelin", "The Beatles"],
+["Cultuur & eten", "Met welk nummer won ABBA in 1974 het Eurovisiesongfestival?", "Waterloo", "Dancing Queen", "Mamma Mia", "Fernando"],
+["Cultuur & eten", "Van welke band was John Lennon lid?", "The Beatles", "The Rolling Stones", "The Who", "The Kinks"],
+["Cultuur & eten", "Wie wordt 'The King of Pop' genoemd?", "Michael Jackson", "Elvis Presley", "Prince", "Justin Timberlake"],
+["Cultuur & eten", "Wie schreef Romeo en Julia?", "William Shakespeare", "Charles Dickens", "Goethe", "Molière"],
+["Cultuur & eten", "Wie schreef de Harry Potter-boeken?", "J.K. Rowling", "J.R.R. Tolkien", "Roald Dahl", "C.S. Lewis"],
+["Cultuur & eten", "Hoe heet de toverschool in Harry Potter in de Nederlandse vertaling?", "Zweinstein", "Zwadderich", "Griffoendor", "Huffelpuf"],
+["Cultuur & eten", "Wie schreef De kleine prins?", "Antoine de Saint-Exupéry", "Victor Hugo", "Albert Camus", "Jules Verne"],
+["Cultuur & eten", "Welke schrijver bedacht Sherlock Holmes?", "Arthur Conan Doyle", "Agatha Christie", "Edgar Allan Poe", "Charles Dickens"],
+["Cultuur & eten", "Welk instrument heeft meestal 88 toetsen?", "Piano", "Orgel", "Accordeon", "Klavecimbel"],
+["Cultuur & eten", "Hoeveel snaren heeft een standaard gitaar?", "6", "5", "7", "4"],
+["Cultuur & eten", "Welke taal heeft de meeste moedertaalsprekers?", "Chinees (Mandarijn)", "Engels", "Spaans", "Hindi"],
+["Cultuur & eten", "Wat is het hoofdingrediënt van guacamole?", "Avocado", "Kikkererwten", "Tomaat", "Aubergine"],
+["Cultuur & eten", "Uit welk land komt feta?", "Griekenland", "Italië", "Turkije", "Frankrijk"],
+["Cultuur & eten", "Uit welk land komt paella?", "Spanje", "Italië", "Portugal", "Mexico"],
+["Cultuur & eten", "Uit welk land komt sushi?", "Japan", "China", "Korea", "Thailand"],
+["Cultuur & eten", "Uit welk land komt de kaas parmezaan?", "Italië", "Frankrijk", "Zwitserland", "Spanje"],
+["Cultuur & eten", "Van welke plant komt tequila?", "Agave", "Cactus", "Suikerriet", "Maïs"],
+["Rekenen & algemeen", "Hoeveel is 7 keer 8?", "56", "54", "64", "48"],
+["Rekenen & algemeen", "Wat is de vierkantswortel van 144?", "12", "14", "11", "16"],
+["Rekenen & algemeen", "Wat is het Romeinse cijfer voor 50?", "L", "C", "D", "V"],
+["Rekenen & algemeen", "Hoeveel nullen telt een miljard?", "9", "6", "12", "10"],
+["Rekenen & algemeen", "Hoeveel seconden zitten er in een uur?", "3600", "360", "6000", "1800"],
+["Rekenen & algemeen", "Hoeveel minuten telt een dag?", "1440", "1240", "1600", "1200"],
+["Rekenen & algemeen", "Hoeveel uur zit er in een week?", "168", "144", "172", "160"],
+["Rekenen & algemeen", "Hoeveel dagen telt een schrikkeljaar?", "366", "365", "364", "367"],
+["Rekenen & algemeen", "Hoeveel zijden heeft een achthoek?", "8", "6", "10", "7"],
+["Rekenen & algemeen", "Hoeveel graden is een rechte hoek?", "90", "180", "45", "60"],
+["Rekenen & algemeen", "Hoeveel kaarten zitten er in een kaartspel zonder jokers?", "52", "54", "48", "56"],
+["Rekenen & algemeen", "Hoe schrijf je het getal 5 in het binaire stelsel?", "101", "110", "111", "100"],
+["Rekenen & algemeen", "Waar staat de afkorting www voor?", "World Wide Web", "World Wide Wireless", "Web World Wide", "Wide World Web"],
+["Rekenen & algemeen", "Met wie richtte Paul Allen Microsoft op?", "Bill Gates", "Steve Jobs", "Larry Page", "Steve Wozniak"],
+["Rekenen & algemeen", "In welk jaar werd Facebook opgericht?", "2004", "2001", "2007", "2010"],
+["Rekenen & algemeen", "Waar staat btw voor?", "Belasting over de toegevoegde waarde", "Bruto totale waarde", "Belasting tegen winst", "Bedrijfstarief wet"],
+["Rekenen & algemeen", "Hoeveel kleuren heeft een regenboog volgens de klassieke indeling?", "7", "5", "6", "8"]
 ];
 
 const $ = s => document.querySelector(s);
@@ -594,7 +595,7 @@ function startHost() {
       s.phase = game.phase; s.i = game.i; s.total = game.qs.length;
       const q = game.qs[game.i];
       if (game.phase === 'q') {
-        s.q = q.q; s.opts = q.opts; s.remaining = Math.max(0, game.endsAt - Date.now()); s.dur = game.dur;
+        s.cat = q.cat; s.q = q.q; s.opts = q.opts; s.remaining = Math.max(0, game.endsAt - Date.now()); s.dur = game.dur;
         s.answered = p.answer ? p.answer.c : null;
       } else if (game.phase === 'reveal') {
         s.q = q.q; s.opts = q.opts; s.correct = q.c; s.answered = p.answer ? p.answer.c : null;
@@ -627,20 +628,29 @@ function startHost() {
     });
     return { out, bad };
   }
+  const OWN = 'Eigen vragen', MIX = 'Alle categorieën gemixt';
   function bank() {
-    const own = parseCustom(store.get('custom', '')).out;
-    const all = store.get('onlyOwn', false) && own.length ? own : STD.concat(own);
-    return all.map(a => ({ key: a[0], q: a[0], right: a[1], wrong: a.slice(2) }));
+    const own = parseCustom(store.get('custom', '')).out.map(a => [OWN, ...a]);
+    return STD.concat(own).map(a => ({ cat: a[0], key: a[1], q: a[1], right: a[2], wrong: a.slice(3) }));
   }
-  function pickQuestions(n) {
-    const all = bank();
-    let used = new Set(store.get('used', []));
+  function cats() {
+    const m = new Map(); bank().forEach(x => m.set(x.cat, (m.get(x.cat) || 0) + 1));
+    return m;
+  }
+  function fillCats() {
+    const sel = $('#sC'), want = sel.value || store.get('sC', MIX), m = cats();
+    sel.innerHTML = [`<option>${MIX}</option>`, ...[...m].map(([c, k]) => `<option value="${esc(c)}">${esc(c)} (${k})</option>`)].join('');
+    sel.value = [...sel.options].some(o => o.value === want) ? want : MIX;
+  }
+  function pickQuestions(n, cat) {
+    const all = bank().filter(x => cat === MIX || x.cat === cat);
+    const used = new Set(store.get('used', []));
     let fresh = all.filter(x => !used.has(x.key));
-    if (fresh.length < n) { used = new Set(); fresh = all; }
+    if (fresh.length < n) { all.forEach(x => used.delete(x.key)); fresh = all; }
     const pick = shuffle(fresh).slice(0, n);
     pick.forEach(x => used.add(x.key));
     store.set('used', [...used]);
-    return pick.map(x => { const opts = shuffle([x.right, ...x.wrong]); return { q: x.q, opts, c: opts.indexOf(x.right) }; });
+    return pick.map(x => { const opts = shuffle([x.right, ...x.wrong]); return { cat: x.cat, q: x.q, opts, c: opts.indexOf(x.right) }; });
   }
 
   // ----- game flow -----
@@ -650,7 +660,7 @@ function startHost() {
     players.forEach(p => { p.score = 0; p.answer = null; p.last = null; });
     // drop players who left before the start
     players.forEach((p, id) => { if (!live(p)) players.delete(id); });
-    game = { qs: pickQuestions(n), i: -1, dur, phase: 'q' };
+    game = { qs: pickQuestions(n, $('#sC').value), i: -1, dur, phase: 'q' };
     next();
   }
   function next() {
@@ -661,7 +671,7 @@ function startHost() {
     game.phase = 'q'; game.startAt = Date.now(); game.endsAt = game.startAt + game.dur;
     const q = game.qs[game.i];
     show('#vQ');
-    $('#qNum').textContent = 'Vraag ' + (game.i + 1) + ' van ' + game.qs.length;
+    $('#qNum').textContent = 'Vraag ' + (game.i + 1) + ' van ' + game.qs.length + ' · ' + q.cat;
     $('#qText').textContent = q.q;
     $('#qOpts').innerHTML = q.opts.map((o, k) => `<div class="ans c${k}">${SHAPES[k]}<span>${esc(o)}</span><span class="n"></span><span class="fill"></span></div>`).join('');
     $('#qBoard').innerHTML = ''; $('#qStatus').textContent = '';
@@ -724,8 +734,7 @@ function startHost() {
   function openBank() {
     $('#bankStd').textContent = STD.length;
     $('#bankTxt').value = store.get('custom', '');
-    $('#bankOnly').checked = store.get('onlyOwn', false);
-    bankInfo();
+        bankInfo();
     $('#mBank').classList.remove('hide');
   }
   function bankInfo() {
@@ -739,13 +748,17 @@ function startHost() {
   $('#bNext').onclick = () => game && game.phase === 'reveal' && next();
   $('#bSkip').onclick = endQuestion;
   $('#bAgain').onclick = backToLobby;
-  $('#bFull').onclick = () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (e) {} };
+  $('#bFull').onclick = () => { try { const d = document, el = d.documentElement;
+    if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+    else (el.requestFullscreen || el.webkitRequestFullscreen).call(el); } catch (e) {} };
+  if (!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)) $('#bFull').classList.add('hide');
   $('#bBank').onclick = openBank;
   $('#bankClose').onclick = () => $('#mBank').classList.add('hide');
   $('#bankTxt').oninput = bankInfo;
-  $('#bankSave').onclick = () => { store.set('custom', $('#bankTxt').value); store.set('onlyOwn', $('#bankOnly').checked); bankInfo(); $('#bankMsg').textContent = 'Opgeslagen. ' + $('#bankMsg').textContent; };
+  $('#bankSave').onclick = () => { store.set('custom', $('#bankTxt').value); bankInfo(); fillCats(); $('#bankMsg').textContent = 'Opgeslagen. ' + $('#bankMsg').textContent; };
   $('#bankReset').onclick = () => { store.set('used', []); bankInfo(); };
   ['sN', 'sT'].forEach(id => { const el = $('#' + id), v = store.get(id); if (v) el.value = v; el.onchange = () => store.set(id, el.value); });
+  fillCats(); $('#sC').onchange = () => store.set('sC', $('#sC').value);
   $('#sAuto').checked = store.get('auto', true); $('#sAuto').onchange = () => store.set('auto', $('#sAuto').checked);
   document.addEventListener('keydown', e => {
     if (e.target.closest('textarea,input,select')) return;
@@ -852,7 +865,7 @@ function startPlayer(code0) {
   function viewQuestion(s) {
     cancelAnimationFrame(raf);
     shownAt = performance.now() - (s.dur - s.remaining);
-    pv.innerHTML = `<div class="row" style="justify-content:space-between;margin-top:14px"><span class="pill">Vraag ${s.i + 1}/${s.total}</span><span class="pill" id="pT"></span></div>
+    pv.innerHTML = `<div class="row" style="justify-content:space-between;margin-top:14px"><span class="pill">Vraag ${s.i + 1}/${s.total}${s.cat ? ' · ' + esc(s.cat) : ''}</span><span class="pill" id="pT"></span></div>
       <div class="pbar"><b></b></div><div class="pq"></div>
       <div class="pbtns">${s.opts.map((o, k) => `<button class="c${k}" data-k="${k}" type="button">${SHAPES[k]}<span></span></button>`).join('')}</div>`;
     pv.querySelector('.pq').textContent = s.q;
