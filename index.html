@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Collega Quiz</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#17151c;--panel:#221f2a;--line:#36323f;--ink:#fff;--mute:#b9b3c6;--acc:#ffd23f;
+--a0:#e5383b;--a1:#2f6fe4;--a2:#e9a400;--a3:#1f9d55;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:14px;min-height:48px;padding:10px 20px;font-weight:700;background:var(--panel);color:var(--ink)}
+button.go{background:var(--acc);color:#17151c}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+input,select{font-size:18px;background:#0f0e13;border:2px solid var(--line);border-radius:12px;padding:12px 14px;min-height:50px;width:100%}
+textarea{width:100%;min-height:280px;background:#0f0e13;border:2px solid var(--line);border-radius:12px;padding:12px;font-size:15px;font-family:ui-monospace,Menlo,monospace}
+.hide{display:none!important}
+.mute{color:var(--mute)}
+.wrap{max-width:1400px;margin:0 auto;padding:20px clamp(16px,3vw,40px)}
+header.bar{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+.logo{font-weight:800;font-size:22px;display:flex;align-items:center;gap:10px}
+.logo i{display:inline-grid;grid-template-columns:1fr 1fr;gap:3px}
+.logo i b{width:10px;height:10px;border-radius:3px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+/* host lobby */
+.lobby{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(20px,4vw,56px);align-items:center;min-height:calc(100vh - 100px)}
+.qrbox{background:#fff;border-radius:28px;padding:clamp(14px,2vw,28px);aspect-ratio:1;display:grid;place-items:center}
+.qrbox svg{width:100%;height:100%}
+.lobby h1{font-size:clamp(34px,4.6vw,64px);font-weight:800}
+.code{font-size:clamp(40px,6vw,84px);font-weight:800;letter-spacing:.12em;color:var(--acc);line-height:1}
+.url{font-size:15px;color:var(--mute);word-break:break-all}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0;min-height:44px}
+.chip{background:var(--panel);border-radius:999px;padding:8px 16px;font-weight:700;animation:pop .35s}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+.settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0}
+.settings label{font-size:14px;color:var(--mute);display:grid;gap:4px}
+.check{display:flex;gap:10px;align-items:center;font-size:15px;color:var(--mute)}
+.check input{width:24px;height:24px;min-height:0}
+/* question */
+.qtop{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:18px}
+.pill{background:var(--panel);border-radius:999px;padding:8px 18px;font-weight:700}
+.clock{width:96px;height:96px;border-radius:50%;display:grid;place-items:center;font-size:42px;font-weight:800;background:conic-gradient(var(--acc) var(--p,100%),var(--panel) 0)}
+.clock span{width:78px;height:78px;border-radius:50%;background:var(--bg);display:grid;place-items:center}
+.qtext{font-size:clamp(30px,4.2vw,60px);font-weight:800;text-align:center;margin:3vh auto 4vh;max-width:1100px}
+.answers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(10px,1.5vw,20px)}
+.ans{display:flex;align-items:center;gap:18px;padding:clamp(16px,2.4vw,30px);border-radius:20px;font-size:clamp(20px,2.4vw,34px);font-weight:700;min-height:clamp(80px,12vh,140px);transition:opacity .3s,transform .3s;position:relative;overflow:hidden}
+.ans .sh{flex:none;width:clamp(30px,3vw,46px);height:clamp(30px,3vw,46px)}
+.ans .n{margin-left:auto;font-size:.8em;opacity:.9}
+.ans .fill{position:absolute;inset:auto 0 0 0;height:8px;background:rgba(255,255,255,.55);width:0;transition:width .6s}
+.c0{background:var(--a0)}.c1{background:var(--a1)}.c2{background:var(--a2)}.c3{background:var(--a3)}
+.dim{opacity:.25}.win{transform:scale(1.02);box-shadow:0 0 0 5px #fff}
+.status{text-align:center;margin-top:20px;font-size:20px;color:var(--mute)}
+/* scoreboard */
+.board{display:grid;gap:8px;max-width:820px;margin:22px auto 0}
+.brow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--panel);border-radius:14px;padding:10px 18px;font-size:clamp(18px,1.8vw,24px);font-weight:700}
+.brow .r{color:var(--acc);font-weight:800}
+.brow .d{font-size:.7em;color:#7ee2a8;margin-left:8px}
+.podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:end;max-width:820px;margin:30px auto 0;text-align:center}
+.pod{border-radius:18px 18px 0 0;padding:16px 8px;font-weight:800}
+.pod .nm{font-size:clamp(18px,2vw,28px);overflow-wrap:anywhere}
+.pod .pt{opacity:.85}
+.center{text-align:center}
+.fab{position:fixed;right:clamp(16px,3vw,40px);bottom:24px;z-index:5}.fab button{box-shadow:0 6px 24px rgba(0,0,0,.5);min-height:56px;font-size:19px}
+#vQ{padding-bottom:80px}
+.big{font-size:clamp(34px,5vw,70px);font-weight:800}
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:grid;place-items:center;padding:16px;z-index:9}
+.modal>div{background:var(--bg);border:2px solid var(--line);border-radius:20px;padding:24px;width:min(860px,100%);max-height:92vh;overflow:auto}
+.modal pre{background:var(--panel);padding:12px;border-radius:10px;font-size:14px;white-space:pre-wrap}
+/* player */
+.ph{max-width:560px;margin:0 auto;padding:18px 16px;min-height:100svh;display:flex;flex-direction:column}
+.ph .card{background:var(--panel);border-radius:20px;padding:22px;margin-top:auto;margin-bottom:auto}
+.ph h2{font-size:30px;margin-bottom:10px}
+.pq{font-size:22px;font-weight:700;margin:12px 0 16px}
+.pbtns{display:grid;gap:12px;flex:1}
+.pbtns button{display:flex;align-items:center;gap:14px;text-align:left;font-size:20px;min-height:72px;border-radius:18px;color:#fff}
+.pbtns .sh{flex:none;width:30px;height:30px}
+.pbar{height:12px;border-radius:99px;background:var(--panel);overflow:hidden;margin:8px 0}
+.pbar b{display:block;height:100%;background:var(--acc);width:100%}
+.res{font-size:46px;font-weight:800}
+.ok{color:#7ee2a8}.bad{color:#ff8a8c}
+.foot{display:flex;justify-content:space-between;color:var(--mute);font-size:15px;margin-top:14px}
+@media (max-width:820px){.lobby{grid-template-columns:1fr}.qrbox{max-width:340px;margin:0 auto;width:100%}.answers{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"><div class="wrap"><p class="mute">Collega Quiz wordt geladen…</p></div></div>
+
+<!-- host templates -->
+<template id="t-host">
+<div class="wrap">
+  <header class="bar">
+    <div class="logo"><i><b class="c0"></b><b class="c1"></b><b class="c2"></b><b class="c3"></b></i>Collega Quiz</div>
+    <div class="row"><button id="bFull" type="button">Volledig scherm</button><button id="bBank" type="button">Vragen beheren</button></div>
+  </header>
+  <section id="vLobby" class="lobby">
+    <div class="qrbox" id="qr"><span style="color:#17151c">QR-code wordt gemaakt…</span></div>
+    <div>
+      <h1>Scan de code en doe mee</h1>
+      <p class="mute" style="margin:10px 0 18px">Of ga naar de link hieronder en vul de code in.</p>
+      <div class="code" id="code">····</div>
+      <div class="url" id="url"></div>
+      <div class="chips" id="chips"></div>
+      <div class="mute" id="pcount">Nog niemand binnen.</div>
+      <div class="settings">
+        <label>Aantal vragen<select id="sN"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></label>
+        <label>Seconden per vraag<select id="sT"><option>10</option><option selected>15</option><option>20</option><option>30</option></select></label>
+      </div>
+      <label class="check"><input type="checkbox" id="sAuto" checked> Na elke vraag automatisch door (na 8 seconden)</label>
+      <div class="row" style="margin-top:18px"><button class="go" id="bStart" type="button" disabled>Start de quiz</button><span class="mute" id="net">Verbinden…</span></div>
+    </div>
+  </section>
+  <section id="vQ" class="hide">
+    <div class="qtop"><span class="pill" id="qNum"></span><div class="clock" id="clock"><span id="clockN">15</span></div><span class="pill" id="qAns"></span></div>
+    <h2 class="qtext" id="qText"></h2>
+    <div class="answers" id="qOpts"></div>
+    <div class="status" id="qStatus"></div>
+    <div id="qBoard"></div>
+    <div class="row fab"><button class="go hide" id="bNext" type="button">Volgende vraag</button><button class="hide" id="bSkip" type="button">Stop de tijd</button></div>
+  </section>
+  <section id="vEnd" class="hide center">
+    <h1 class="big" style="margin-top:3vh">Eindstand</h1>
+    <div class="podium" id="podium"></div>
+    <div class="board" id="endBoard"></div>
+    <div class="row" style="justify-content:center;margin:26px 0"><button class="go" id="bAgain" type="button">Nieuwe ronde</button></div>
+  </section>
+</div>
+<div class="modal hide" id="mBank"><div>
+  <h2 style="font-size:30px">Vragen beheren</h2>
+  <p class="mute">Er zitten <b id="bankStd"></b> standaardvragen in de quiz. Hier voeg je jullie eigen vragen toe. Ze worden op deze computer bewaard. Elke vraag krijgt vier regels antwoorden; zet een <b>*</b> voor het juiste antwoord en laat een lege regel tussen vragen.</p>
+  <pre>Wat is de hoofdstad van België?
+*Brussel
+Antwerpen
+Gent
+Luik</pre>
+  <textarea id="bankTxt" spellcheck="false" placeholder="Jullie eigen vragen…"></textarea>
+  <p id="bankMsg" class="mute"></p>
+  <label class="check"><input type="checkbox" id="bankOnly"> Alleen onze eigen vragen gebruiken</label>
+  <p class="mute" id="usedMsg"></p>
+  <div class="row" style="margin-top:12px"><button class="go" id="bankSave" type="button">Opslaan</button><button id="bankReset" type="button">Gebruikte vragen vrijgeven</button><button id="bankClose" type="button">Sluiten</button></div>
+</div></div>
+</template>
+
+<template id="t-player">
+<div class="ph">
+  <div class="logo"><i><b class="c0"></b><b class="c1"></b><b class="c2"></b><b class="c3"></b></i>Collega Quiz</div>
+  <div id="pv" style="flex:1;display:flex;flex-direction:column"></div>
+  <div class="foot"><span id="pMe"></span><span id="pNet">Verbinden…</span></div>
+</div>
+</template>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+{
+// ---------- Standaard vragen: [vraag, juist antwoord, fout, fout, fout] ----------
+const STD = [
+["Wat is de hoofdstad van Australië?","Canberra","Sydney","Melbourne","Perth"],
+["Hoeveel provincies heeft Nederland?","12","11","10","13"],
+["Wie schilderde De Nachtwacht?","Rembrandt","Vermeer","Van Gogh","Frans Hals"],
+["Wat is het scheikundige symbool voor goud?","Au","Ag","Go","Gd"],
+["Wat is de langste rivier van Europa?","Wolga","Donau","Rijn","Dnjepr"],
+["In welk jaar viel de Berlijnse Muur?","1989","1991","1987","1990"],
+["Hoeveel spelers per team staan er bij voetbal op het veld?","11","10","12","9"],
+["Wat is de grootste planeet van ons zonnestelsel?","Jupiter","Saturnus","Neptunus","Uranus"],
+["Wat is de hoofdstad van Canada?","Ottawa","Toronto","Vancouver","Montreal"],
+["Wie schreef Het Achterhuis?","Anne Frank","Annie M.G. Schmidt","Etty Hillesum","Harry Mulisch"],
+["Hoeveel botten heeft een volwassen mens?","206","186","226","256"],
+["Wat is het snelste landdier?","Jachtluipaard","Leeuw","Gazelle","Paard"],
+["Wie werd in 2013 koning der Nederlanden?","Willem-Alexander","Willem III","Bernhard","Claus"],
+["Hoeveel minuten duurt een voetbalwedstrijd zonder blessuretijd?","90","80","100","120"],
+["Wat is de grootste oceaan ter wereld?","Grote Oceaan","Atlantische Oceaan","Indische Oceaan","Noordelijke IJszee"],
+["Wie was de eerste mens op de maan?","Neil Armstrong","Buzz Aldrin","Joeri Gagarin","Michael Collins"],
+["In welk jaar eindigde de Tweede Wereldoorlog in Europa?","1945","1944","1946","1943"],
+["Wat is de hoogste berg ter wereld?","Mount Everest","K2","Kilimanjaro","Mont Blanc"],
+["Welke kleur heeft de bovenste baan van de Nederlandse vlag?","Rood","Blauw","Oranje","Wit"],
+["Wie componeerde Für Elise?","Beethoven","Mozart","Bach","Chopin"],
+["Wat is de munteenheid van Japan?","Yen","Yuan","Won","Ringgit"],
+["Hoeveel poten heeft een spin?","8","6","10","12"],
+["Wat is de hoofdstad van Turkije?","Ankara","Istanboel","Izmir","Antalya"],
+["Welk gas nemen planten op voor fotosynthese?","Koolstofdioxide","Zuurstof","Stikstof","Helium"],
+["Hoeveel seconden zitten er in een uur?","3600","360","6000","1800"],
+["Welke stad wordt de Lichtstad genoemd?","Parijs","Rome","Wenen","Londen"],
+["Wie schreef Romeo en Julia?","William Shakespeare","Charles Dickens","Goethe","Molière"],
+["Welk land won het WK voetbal van 2022?","Argentinië","Frankrijk","Kroatië","Brazilië"],
+["Wat is qua oppervlakte het grootste land ter wereld?","Rusland","Canada","China","Verenigde Staten"],
+["Wat is het langste bot in het menselijk lichaam?","Dijbeen","Scheenbeen","Opperarmbeen","Kuitbeen"],
+["Welke schilder sneed een stuk van zijn eigen oor af?","Vincent van Gogh","Piet Mondriaan","Rembrandt","M.C. Escher"],
+["Hoeveel zijden heeft een achthoek?","8","6","10","7"],
+["Welke planeet wordt de rode planeet genoemd?","Mars","Venus","Jupiter","Mercurius"],
+["Wat is de hoofdstad van Friesland?","Leeuwarden","Sneek","Heerenveen","Drachten"],
+["Welke rivier stroomt door Londen?","Theems","Seine","Rijn","Donau"],
+["In welk land ligt Machu Picchu?","Peru","Mexico","Chili","Bolivia"],
+["Wie bedacht de relativiteitstheorie?","Albert Einstein","Isaac Newton","Niels Bohr","Stephen Hawking"],
+["Hoeveel is 7 keer 8?","56","54","64","48"],
+["Voor welk element staat het symbool O?","Zuurstof","Goud","Osmium","Ozon"],
+["Wat is de hoofdstad van Zeeland?","Middelburg","Vlissingen","Goes","Terneuzen"],
+["Wat is de hoofdstad van de provincie Limburg?","Maastricht","Venlo","Roermond","Heerlen"],
+["Op welke dag is Koningsdag?","27 april","30 april","5 mei","26 april"],
+["Op welke datum is Bevrijdingsdag?","5 mei","4 mei","27 april","15 augustus"],
+["Hoeveel ringen staan er in het logo van de Olympische Spelen?","5","4","6","7"],
+["Welke taal spreekt men in Brazilië?","Portugees","Spaans","Frans","Italiaans"],
+["Aan hoeveel landen grenst Nederland over land?","2","3","1","4"],
+["Wat is de grootste hete woestijn ter wereld?","Sahara","Gobi","Kalahari","Arabische woestijn"],
+["Hoe heet het hoogste punt van Europees Nederland?","Vaalserberg","Sint-Pietersberg","Posbank","Holterberg"],
+["Welke schrijver bedacht Sherlock Holmes?","Arthur Conan Doyle","Agatha Christie","Edgar Allan Poe","Charles Dickens"],
+["Hoeveel tanden heeft een volwassene, verstandskiezen meegeteld?","32","28","30","36"],
+["Wat is het grootste orgaan van het menselijk lichaam?","Huid","Lever","Longen","Hersenen"],
+["Welk land heeft de meeste inwoners?","India","China","Verenigde Staten","Indonesië"],
+["In welke stad staat het Colosseum?","Rome","Athene","Napels","Milaan"],
+["Wat is de hoofdstad van Noorwegen?","Oslo","Bergen","Stockholm","Kopenhagen"],
+["Welke zee ligt tussen Nederland en Engeland?","Noordzee","Oostzee","Waddenzee","Ierse Zee"],
+["Wie was de eerste president van de Verenigde Staten?","George Washington","Abraham Lincoln","Thomas Jefferson","John Adams"],
+["Hoeveel graden is een rechte hoek?","90","180","45","60"],
+["Bij hoeveel graden Celsius kookt water op zeeniveau?","100","90","110","120"],
+["Welk instrument heeft meestal 88 toetsen?","Piano","Orgel","Accordeon","Klavecimbel"],
+["Wie werd in 2021 voor het eerst wereldkampioen Formule 1?","Max Verstappen","Lewis Hamilton","Charles Leclerc","Lando Norris"],
+["Wat is de munteenheid van het Verenigd Koninkrijk?","Pond sterling","Euro","Dollar","Kroon"],
+["Wat is het grootste dier ter wereld?","Blauwe vinvis","Afrikaanse olifant","Potvis","Walvishaai"],
+["Wie schreef Max Havelaar?","Multatuli","Joost van den Vondel","Hildebrand","Louis Couperus"],
+["Waar staat btw voor?","Belasting over de toegevoegde waarde","Bruto totale waarde","Belasting tegen winst","Bedrijfstarief wet"],
+["In welke provincie ligt Arnhem?","Gelderland","Overijssel","Utrecht","Noord-Brabant"],
+["Welke vogel is het bekendste symbool van vrede?","Duif","Zwaan","Adelaar","Ooievaar"],
+["Wat is de scheikundige formule van keukenzout?","NaCl","KCl","NaOH","HCl"],
+["Welke stad organiseerde de Olympische Spelen van 1928?","Amsterdam","Parijs","Londen","Berlijn"],
+["Hoeveel uur zit er in een week?","168","144","172","160"],
+["Wat is volgens de grondwet de hoofdstad van Nederland?","Amsterdam","Den Haag","Rotterdam","Utrecht"],
+["Welke planeet staat het dichtst bij de zon?","Mercurius","Venus","Mars","Aarde"],
+["Welk land heeft de vorm van een laars?","Italië","Griekenland","Portugal","Chili"],
+["Wie schilderde de Mona Lisa?","Leonardo da Vinci","Michelangelo","Rafaël","Botticelli"],
+["Welke twee provincies verbindt de Afsluitdijk?","Noord-Holland en Friesland","Friesland en Groningen","Noord-Holland en Flevoland","Flevoland en Friesland"],
+["Hoeveel kaarten zitten er in een kaartspel zonder jokers?","52","54","48","56"],
+["Welk metaal is vloeibaar bij kamertemperatuur?","Kwik","Lood","Tin","Aluminium"],
+["In welk jaar kwamen de euromunten en -biljetten in omloop?","2002","1999","2001","2000"],
+["Hoe heet de hoofdstad van IJsland?","Reykjavik","Oslo","Helsinki","Nuuk"],
+["Wat meet een barometer?","Luchtdruk","Temperatuur","Luchtvochtigheid","Windsnelheid"],
+["Welke Nederlandse provincie is het jongst?","Flevoland","Zeeland","Drenthe","Utrecht"]
+];
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SHAPES = [
+  '<svg class="sh" viewBox="0 0 40 40"><polygon points="20,4 37,35 3,35" fill="#fff"/></svg>',
+  '<svg class="sh" viewBox="0 0 40 40"><polygon points="20,2 38,20 20,38 2,20" fill="#fff"/></svg>',
+  '<svg class="sh" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="#fff"/></svg>',
+  '<svg class="sh" viewBox="0 0 40 40"><rect x="4" y="4" width="32" height="32" rx="3" fill="#fff"/></svg>'
+];
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('cq_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('cq_' + k, JSON.stringify(v)); } catch (e) {} }
+};
+const params = new URLSearchParams(location.search);
+// Optional own PeerJS server: ?srv=host:port (for testing). Default: free PeerJS cloud.
+function peerOpts() {
+  const s = params.get('srv');
+  if (!s) return { debug: 0 };
+  const [host, port] = s.split(':');
+  return { host, port: +port || 443, path: '/', secure: location.protocol === 'https:' && !/^(localhost|127\.)/.test(host), debug: 0 };
+}
+const PREFIX = 'collegaquiz-v1-';
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+const joinCode = (params.get('join') || '').toUpperCase().replace(/[^A-Z]/g, '');
+if (params.has('join') || params.has('speler')) startPlayer(joinCode); else startHost();
+
+// =================== HOST ===================
+function startHost() {
+  $('#app').innerHTML = $('#t-host').innerHTML;
+  const players = new Map(); // id -> {id,name,score,conn,answer,last}
+  let peer, code, game = null, timer = null, autoT = null;
+
+  function newCode() { const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; let c = ''; for (let i = 0; i < 4; i++) c += L[Math.floor(Math.random() * L.length)]; return c; }
+  function joinUrl() {
+    const u = new URL(location.href); u.hash = ''; u.search = '';
+    u.searchParams.set('join', code);
+    if (params.get('srv')) u.searchParams.set('srv', params.get('srv'));
+    return u.toString();
+  }
+  function openPeer() {
+    code = store.get('hostcode', null) || newCode();
+    peer = new Peer(PREFIX + code, peerOpts());
+    peer.on('open', () => {
+      store.set('hostcode', code);
+      $('#code').textContent = code;
+      const url = joinUrl();
+      $('#url').textContent = url;
+      const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
+      $('#qr').innerHTML = qr.createSvgTag({ margin: 0, scalable: true });
+      $('#net').textContent = 'Klaar, wacht op spelers.';
+      updateLobby();
+    });
+    peer.on('connection', onConn);
+    peer.on('disconnected', () => { $('#net').textContent = 'Verbinding kwijt, opnieuw verbinden…'; setTimeout(() => { try { peer.reconnect(); } catch (e) {} }, 1500); });
+    peer.on('error', e => {
+      if (e.type === 'unavailable-id') { store.set('hostcode', null); peer.destroy(); openPeer(); return; }
+      if (e.type === 'peer-unavailable') return;
+      $('#net').textContent = 'Netwerkprobleem (' + e.type + '). Probeer de pagina te herladen.';
+    });
+  }
+
+  function onConn(conn) {
+    conn.on('data', msg => {
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.t === 'hello') {
+        const id = String(msg.id || '').slice(0, 40), name = String(msg.name || '').trim().slice(0, 20) || 'Speler';
+        if (!id) return;
+        let p = players.get(id);
+        if (!p) { p = { id, name, score: 0, answer: null, last: null }; players.set(id, p); }
+        p.name = name; p.conn = conn; conn.pid = id;
+        updateLobby(); sendState(p);
+        if (game && game.phase === 'q') renderAnswered();
+      } else if (msg.t === 'answer') {
+        const p = players.get(conn.pid);
+        if (!p || !game || game.phase !== 'q' || msg.qi !== game.i || p.answer) return;
+        const now = Date.now();
+        if (now > game.endsAt + 1200) return;
+        const choice = msg.c | 0; if (choice < 0 || choice > 3) return;
+        const hostElapsed = now - game.startAt;
+        const el = Math.max(0, Math.min(hostElapsed, Number(msg.ms) || hostElapsed, game.dur));
+        p.answer = { c: choice, ms: el };
+        sendState(p);
+        renderAnswered();
+        if ([...players.values()].filter(x => x.conn && x.conn.open).every(x => x.answer)) endQuestion();
+      }
+    });
+    conn.on('close', () => { updateLobby(); });
+  }
+
+  function ranked() { return [...players.values()].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)); }
+  function rankOf(p) { const r = ranked(); return r.findIndex(x => x.score === p.score) + 1; }
+
+  function sendState(p) {
+    if (!p.conn || !p.conn.open) return;
+    const s = { t: 'state', name: p.name, score: p.score, players: players.size };
+    if (!game) s.phase = 'lobby';
+    else {
+      s.phase = game.phase; s.i = game.i; s.total = game.qs.length;
+      const q = game.qs[game.i];
+      if (game.phase === 'q') {
+        s.q = q.q; s.opts = q.opts; s.remaining = Math.max(0, game.endsAt - Date.now()); s.dur = game.dur;
+        s.answered = p.answer ? p.answer.c : null;
+      } else if (game.phase === 'reveal') {
+        s.q = q.q; s.opts = q.opts; s.correct = q.c; s.answered = p.answer ? p.answer.c : null;
+        s.gain = p.last; s.rank = rankOf(p);
+      } else if (game.phase === 'end') { s.rank = rankOf(p); }
+    }
+    try { p.conn.send(s); } catch (e) {}
+  }
+  const broadcast = () => players.forEach(sendState);
+
+  function updateLobby() {
+    const list = [...players.values()];
+    const online = list.filter(p => p.conn && p.conn.open);
+    $('#chips').innerHTML = list.map(p => `<span class="chip" style="${p.conn && p.conn.open ? '' : 'opacity:.4'}">${esc(p.name)}</span>`).join('');
+    $('#pcount').textContent = online.length ? online.length + (online.length === 1 ? ' speler' : ' spelers') + ' binnen.' : 'Nog niemand binnen.';
+    $('#bStart').disabled = !online.length || !peer || !peer.open;
+  }
+
+  // ----- question bank -----
+  function parseCustom(txt) {
+    const out = [], bad = [];
+    txt.replace(/\r/g, '').split(/\n\s*\n/).map(b => b.trim()).filter(Boolean).forEach((b, n) => {
+      const lines = b.split('\n').map(l => l.trim()).filter(Boolean);
+      const q = lines[0], ans = lines.slice(1);
+      const ci = ans.findIndex(a => a.startsWith('*'));
+      if (!q || ans.length < 2 || ans.length > 4 || ci < 0 || ans.filter(a => a.startsWith('*')).length > 1) { bad.push(n + 1); return; }
+      const right = ans[ci].slice(1).trim();
+      out.push([q, right, ...ans.filter((_, k) => k !== ci)]);
+    });
+    return { out, bad };
+  }
+  function bank() {
+    const own = parseCustom(store.get('custom', '')).out;
+    const all = store.get('onlyOwn', false) && own.length ? own : STD.concat(own);
+    return all.map(a => ({ key: a[0], q: a[0], right: a[1], wrong: a.slice(2) }));
+  }
+  function pickQuestions(n) {
+    const all = bank();
+    let used = new Set(store.get('used', []));
+    let fresh = all.filter(x => !used.has(x.key));
+    if (fresh.length < n) { used = new Set(); fresh = all; }
+    const pick = shuffle(fresh).slice(0, n);
+    pick.forEach(x => used.add(x.key));
+    store.set('used', [...used]);
+    return pick.map(x => { const opts = shuffle([x.right, ...x.wrong]); return { q: x.q, opts, c: opts.indexOf(x.right) }; });
+  }
+
+  // ----- game flow -----
+  function show(v) { ['#vLobby', '#vQ', '#vEnd'].forEach(s => $(s).classList.toggle('hide', s !== v)); }
+  function start() {
+    const n = +$('#sN').value, dur = +$('#sT').value * 1000;
+    players.forEach(p => { p.score = 0; p.answer = null; p.last = null; });
+    // drop players who left before the start
+    players.forEach((p, id) => { if (!p.conn || !p.conn.open) players.delete(id); });
+    game = { qs: pickQuestions(n), i: -1, dur, phase: 'q' };
+    next();
+  }
+  function next() {
+    clearTimeout(autoT);
+    game.i++;
+    if (game.i >= game.qs.length) return finish();
+    players.forEach(p => { p.answer = null; p.last = null; });
+    game.phase = 'q'; game.startAt = Date.now(); game.endsAt = game.startAt + game.dur;
+    const q = game.qs[game.i];
+    show('#vQ');
+    $('#qNum').textContent = 'Vraag ' + (game.i + 1) + ' van ' + game.qs.length;
+    $('#qText').textContent = q.q;
+    $('#qOpts').innerHTML = q.opts.map((o, k) => `<div class="ans c${k}">${SHAPES[k]}<span>${esc(o)}</span><span class="n"></span><span class="fill"></span></div>`).join('');
+    $('#qBoard').innerHTML = ''; $('#qStatus').textContent = '';
+    $('#bNext').classList.add('hide'); $('#bSkip').classList.remove('hide');
+    renderAnswered(); broadcast();
+    clearInterval(timer);
+    timer = setInterval(tick, 100); tick();
+  }
+  function tick() {
+    const left = Math.max(0, game.endsAt - Date.now());
+    $('#clockN').textContent = Math.ceil(left / 1000);
+    $('#clock').style.setProperty('--p', (left / game.dur * 100) + '%');
+    if (left <= 0) endQuestion();
+  }
+  function renderAnswered() {
+    const on = [...players.values()].filter(p => p.conn && p.conn.open || p.answer);
+    $('#qAns').textContent = on.filter(p => p.answer).length + ' / ' + on.length + ' geantwoord';
+  }
+  function endQuestion() {
+    if (!game || game.phase !== 'q') return;
+    clearInterval(timer);
+    game.phase = 'reveal';
+    const q = game.qs[game.i];
+    const counts = [0, 0, 0, 0];
+    players.forEach(p => {
+      if (p.answer) counts[p.answer.c]++;
+      if (p.answer && p.answer.c === q.c) { p.last = Math.round(1000 - 500 * (p.answer.ms / game.dur)); p.score += p.last; }
+      else p.last = 0;
+    });
+    const tot = counts.reduce((a, b) => a + b, 0) || 1;
+    [...$('#qOpts').children].forEach((el, k) => {
+      el.classList.toggle('dim', k !== q.c); el.classList.toggle('win', k === q.c);
+      el.querySelector('.n').textContent = counts[k];
+      setTimeout(() => el.querySelector('.fill').style.width = (counts[k] / tot * 100) + '%', 50);
+    });
+    $('#clockN').textContent = '0'; $('#clock').style.setProperty('--p', '0%');
+    const good = counts[q.c];
+    $('#qStatus').textContent = good ? good + (good === 1 ? ' collega had het goed.' : ' collega’s hadden het goed.') : 'Niemand had het goed!';
+    $('#qBoard').innerHTML = '<div class="board">' + ranked().slice(0, 5).map((p, k) =>
+      `<div class="brow"><span class="r">${k + 1}</span><span>${esc(p.name)}${p.last ? `<span class="d">+${p.last}</span>` : ''}</span><span>${p.score}</span></div>`).join('') + '</div>';
+    const last = game.i === game.qs.length - 1;
+    $('#bNext').textContent = last ? 'Naar de eindstand' : 'Volgende vraag';
+    $('#bNext').classList.remove('hide'); $('#bSkip').classList.add('hide');
+    broadcast();
+    if ($('#sAuto').checked) autoT = setTimeout(next, 8000);
+  }
+  function finish() {
+    clearTimeout(autoT);
+    game.phase = 'end';
+    const r = ranked();
+    show('#vEnd');
+    const order = [1, 0, 2], hs = ['34vh', '26vh', '20vh'], cols = ['var(--acc)', 'var(--a1)', 'var(--a0)'];
+    $('#podium').innerHTML = order.map(k => r[k] ? `<div class="pod" style="height:${hs[k]};background:${cols[k]};color:${k === 0 ? '#17151c' : '#fff'}"><div class="big">${k + 1}</div><div class="nm">${esc(r[k].name)}</div><div class="pt">${r[k].score} punten</div></div>` : '<div></div>').join('');
+    $('#endBoard').innerHTML = r.slice(3).map((p, k) => `<div class="brow"><span class="r">${k + 4}</span><span>${esc(p.name)}</span><span>${p.score}</span></div>`).join('');
+    broadcast();
+  }
+  function backToLobby() { game = null; show('#vLobby'); updateLobby(); broadcast(); }
+
+  // ----- bank modal -----
+  function openBank() {
+    $('#bankStd').textContent = STD.length;
+    $('#bankTxt').value = store.get('custom', '');
+    $('#bankOnly').checked = store.get('onlyOwn', false);
+    bankInfo();
+    $('#mBank').classList.remove('hide');
+  }
+  function bankInfo() {
+    const { out, bad } = parseCustom($('#bankTxt').value);
+    $('#bankMsg').textContent = out.length + ' eigen ' + (out.length === 1 ? 'vraag' : 'vragen') + ' herkend.' + (bad.length ? ' Let op: blok ' + bad.join(', ') + ' klopt niet (vraag, dan 2 tot 4 antwoorden, precies één met *).' : '');
+    const all = bank(), used = new Set(store.get('used', []));
+    $('#usedMsg').textContent = all.filter(x => !used.has(x.key)).length + ' van de ' + all.length + ' vragen zijn nog niet gesteld. Als ze op zijn, begint de quiz vanzelf weer opnieuw.';
+  }
+
+  $('#bStart').onclick = start;
+  $('#bNext').onclick = () => game && game.phase === 'reveal' && next();
+  $('#bSkip').onclick = endQuestion;
+  $('#bAgain').onclick = backToLobby;
+  $('#bFull').onclick = () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (e) {} };
+  $('#bBank').onclick = openBank;
+  $('#bankClose').onclick = () => $('#mBank').classList.add('hide');
+  $('#bankTxt').oninput = bankInfo;
+  $('#bankSave').onclick = () => { store.set('custom', $('#bankTxt').value); store.set('onlyOwn', $('#bankOnly').checked); bankInfo(); $('#bankMsg').textContent = 'Opgeslagen. ' + $('#bankMsg').textContent; };
+  $('#bankReset').onclick = () => { store.set('used', []); bankInfo(); };
+  ['sN', 'sT'].forEach(id => { const el = $('#' + id), v = store.get(id); if (v) el.value = v; el.onchange = () => store.set(id, el.value); });
+  $('#sAuto').checked = store.get('auto', true); $('#sAuto').onchange = () => store.set('auto', $('#sAuto').checked);
+  document.addEventListener('keydown', e => {
+    if (e.target.closest('textarea,input,select')) return;
+    if ((e.key === ' ' || e.key === 'Enter') && game && game.phase === 'reveal') { e.preventDefault(); next(); }
+  });
+  window.addEventListener('beforeunload', e => { if (game && game.phase !== 'end') { e.preventDefault(); e.returnValue = ''; } });
+  openPeer();
+}
+
+// =================== PLAYER ===================
+function startPlayer(code0) {
+  $('#app').innerHTML = $('#t-player').innerHTML;
+  let id = store.get('pid', null);
+  if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); store.set('pid', id); }
+  let name = store.get('name', ''), code = code0, peer = null, conn = null, st = null, joined = false, deadline = 0, raf = 0, retry = 0, shownAt = 0;
+  const pv = $('#pv');
+
+  function setNet(t) { $('#pNet').textContent = t; }
+  function viewJoin(msg) {
+    pv.innerHTML = `<form class="card" id="fj"><h2>Doe mee</h2>
+      ${msg ? `<p class="bad">${esc(msg)}</p>` : ''}
+      <label class="mute" for="iC">Code van het scherm</label><input id="iC" autocomplete="off" autocapitalize="characters" maxlength="4" style="text-transform:uppercase;letter-spacing:.2em;font-weight:700;margin:4px 0 14px">
+      <label class="mute" for="iN">Je naam</label><input id="iN" maxlength="20" autocomplete="nickname" style="margin:4px 0 18px">
+      <button class="go" style="width:100%">Meedoen</button></form>`;
+    $('#iC').value = code || ''; $('#iN').value = name;
+    if (code) $('#iC').closest('form').querySelector('#iC').readOnly = false;
+    $('#fj').onsubmit = e => {
+      e.preventDefault();
+      const c = $('#iC').value.toUpperCase().replace(/[^A-Z]/g, ''), n = $('#iN').value.trim();
+      if (c.length !== 4) return viewJoin('Vul de code van 4 letters in die op het scherm staat.');
+      if (!n) return viewJoin('Vul je naam in.');
+      code = c; name = n.slice(0, 20); store.set('name', name);
+      joined = true; connect(); viewWait('Verbinden met de quiz…');
+    };
+    setTimeout(() => (code ? $('#iN') : $('#iC')).focus(), 50);
+  }
+  function viewWait(t, sub) {
+    cancelAnimationFrame(raf);
+    pv.innerHTML = `<div class="card center"><h2>${esc(t)}</h2>${sub ? `<p class="mute">${esc(sub)}</p>` : ''}</div>`;
+  }
+  function connect() {
+    setNet('Verbinden…');
+    if (!peer || peer.destroyed) {
+      peer = new Peer(peerOpts());
+      peer.on('open', dial);
+      peer.on('disconnected', () => setTimeout(() => { try { peer.reconnect(); } catch (e) {} }, 1000));
+      peer.on('error', e => {
+        if (e.type === 'peer-unavailable') { setNet('Quiz niet gevonden'); if (!st) viewJoin('Geen quiz gevonden met code ' + code + '. Klopt de code en staat het scherm aan?'); else again(); }
+        else { setNet('Netwerkprobleem'); again(); }
+      });
+    } else if (peer.open) dial();
+  }
+  function again() { clearTimeout(retry); retry = setTimeout(connect, 2500); }
+  function dial() {
+    if (conn && conn.open) return;
+    conn = peer.connect(PREFIX + code, { reliable: true });
+    conn.on('open', () => { setNet('Verbonden'); conn.send({ t: 'hello', id, name }); });
+    conn.on('data', onState);
+    conn.on('close', () => { setNet('Verbinding kwijt…'); again(); });
+  }
+
+  function onState(s) {
+    if (!s || s.t !== 'state') return;
+    const prev = st; st = s;
+    $('#pMe').textContent = s.name + ' · ' + s.score + ' punten';
+    if (s.phase === 'lobby') viewWait('Je doet mee!', 'Kijk naar het grote scherm. De quiz begint zo. ' + s.players + (s.players === 1 ? ' speler' : ' spelers') + ' binnen.');
+    else if (s.phase === 'q') {
+      deadline = performance.now() + s.remaining;
+      if (s.answered != null) return viewAnswered(s);
+      if (!prev || prev.phase !== 'q' || prev.i !== s.i || !pv.querySelector('.pbtns')) viewQuestion(s);
+    }
+    else if (s.phase === 'reveal') viewReveal(s);
+    else if (s.phase === 'end') viewWait('Plek ' + s.rank, 'Je eindigde met ' + s.score + ' punten. Bedankt voor het meedoen!');
+  }
+  function bar() {
+    const b = pv.querySelector('.pbar b'), n = pv.querySelector('#pT');
+    if (!b) return;
+    const left = Math.max(0, deadline - performance.now());
+    b.style.width = (left / st.dur * 100) + '%';
+    if (n) n.textContent = Math.ceil(left / 1000);
+    if (left > 0) raf = requestAnimationFrame(bar);
+    else pv.querySelectorAll('.pbtns button').forEach(x => x.disabled = true);
+  }
+  function viewQuestion(s) {
+    cancelAnimationFrame(raf);
+    shownAt = performance.now() - (s.dur - s.remaining);
+    pv.innerHTML = `<div class="row" style="justify-content:space-between;margin-top:14px"><span class="pill">Vraag ${s.i + 1}/${s.total}</span><span class="pill" id="pT"></span></div>
+      <div class="pbar"><b></b></div><div class="pq"></div>
+      <div class="pbtns">${s.opts.map((o, k) => `<button class="c${k}" data-k="${k}" type="button">${SHAPES[k]}<span></span></button>`).join('')}</div>`;
+    pv.querySelector('.pq').textContent = s.q;
+    pv.querySelectorAll('.pbtns button').forEach(btn => {
+      btn.querySelector('span').textContent = s.opts[btn.dataset.k];
+      btn.onclick = () => {
+        if (performance.now() > deadline + 300) return;
+        const k = +btn.dataset.k;
+        try { conn.send({ t: 'answer', qi: s.i, c: k, ms: Math.round(performance.now() - shownAt) }); } catch (e) {}
+        try { navigator.vibrate && navigator.vibrate(30); } catch (e) {}
+        viewAnswered({ ...s, answered: k });
+      };
+    });
+    raf = requestAnimationFrame(bar);
+  }
+  function viewAnswered(s) {
+    cancelAnimationFrame(raf);
+    pv.innerHTML = `<div class="card center"><div class="ans c${s.answered}" style="justify-content:center;min-height:90px;margin-bottom:18px">${SHAPES[s.answered]}<span></span></div>
+      <h2>Antwoord ontvangen</h2><p class="mute">Even wachten tot de tijd om is…</p><div class="pbar"><b></b></div></div>`;
+    pv.querySelector('.ans span').textContent = s.opts[s.answered];
+    raf = requestAnimationFrame(bar);
+  }
+  function viewReveal(s) {
+    cancelAnimationFrame(raf);
+    const ok = s.answered === s.correct, none = s.answered == null;
+    pv.innerHTML = `<div class="card center"><div class="res ${ok ? 'ok' : 'bad'}">${ok ? 'Goed!' : none ? 'Te laat!' : 'Helaas'}</div>
+      <p style="font-size:22px;font-weight:700;margin:6px 0">${ok ? '+' + s.gain + ' punten' : 'Het juiste antwoord was:'}</p>
+      ${ok ? '' : `<p class="ok" style="font-size:22px;font-weight:700" id="pRight"></p>`}
+      <p class="mute">Je staat op plek ${s.rank} met ${s.score} punten.</p></div>`;
+    const r = pv.querySelector('#pRight'); if (r) r.textContent = s.opts[s.correct];
+  }
+
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && joined && (!conn || !conn.open)) connect(); });
+  if (code && name) { joined = true; connect(); viewWait('Verbinden met de quiz…'); }
+  else viewJoin();
+}
+}
+</script>
+</body>
+</html>
