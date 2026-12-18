@@ -152,6 +152,14 @@ main{flex:1;display:flex;flex-direction:column}
 #vQ.rev .qtext{font-size:clamp(22px,2.6vw,38px)}
 #vQ.rev .ans{min-height:clamp(58px,8vh,84px);font-size:clamp(18px,1.8vw,26px);padding-block:10px;animation:none}
 #vQ.rev .brow{padding-block:5px}
+.qimg{display:flex;justify-content:center;margin-bottom:clamp(10px,2vh,20px)}
+.qcard.hasimg{display:flex;align-items:center;justify-content:center;gap:clamp(16px,3vw,40px);text-align:left}
+.qcard.hasimg .qimg{margin:0}
+@media (max-width:900px){.qcard.hasimg{flex-direction:column;text-align:center}}
+.qimg svg,.qimg img{height:clamp(120px,24vh,260px);width:auto;max-width:100%;border-radius:12px;box-shadow:0 0 0 3px rgba(255,255,255,.15),0 16px 40px -12px rgba(0,0,0,.7);object-fit:contain}
+#vQ.rev .qimg svg,#vQ.rev .qimg img{height:clamp(80px,14vh,140px)}
+.pimg{display:flex;justify-content:center}
+.pimg svg,.pimg img{width:auto;max-width:100%;height:clamp(110px,24vh,220px);border-radius:10px;box-shadow:0 0 0 2px rgba(255,255,255,.15);object-fit:contain}
 /* end */
 #vEnd{flex:1;display:flex;flex-direction:column;align-items:center;text-align:center;padding-bottom:30px}
 .drum{flex:1;display:grid;place-items:center;align-content:center;gap:24px}
@@ -274,7 +282,7 @@ form.card label{font-size:14px;font-weight:600;color:var(--mute);margin-top:6px}
       <span class="pill" id="qAns"></span>
     </div>
     <div class="prog" id="prog"></div>
-    <div class="qcard glass"><h2 class="qtext" id="qText"></h2></div>
+    <div class="qcard glass"><div class="qimg hide" id="qImg"></div><h2 class="qtext" id="qText"></h2></div>
     <div class="answers" id="qOpts"></div>
     <div class="status" id="qStatus"></div>
     <div id="qBoard"></div>
@@ -285,12 +293,19 @@ form.card label{font-size:14px;font-weight:600;color:var(--mute);margin-top:6px}
 <div class="fab"><button class="hide" id="bSkip" type="button">Stop de tijd</button><button class="go hide" id="bNext" type="button"><span></span><i></i></button><button class="go hide" id="bAgain" type="button">Nieuwe ronde</button></div>
 <div class="modal hide" id="mBank"><div>
   <h2 style="font-size:30px">Vragen beheren</h2>
-  <p class="mute">Er zitten <b id="bankStd"></b> standaardvragen in de quiz. Hier voeg je jullie eigen vragen toe. Ze komen in de categorie “Eigen vragen” en worden in deze browser bewaard. Elke vraag krijgt 2 tot 4 antwoorden op een eigen regel; zet een <b>*</b> voor het juiste antwoord en laat een lege regel tussen vragen.</p>
+  <p class="mute">Er zitten <b id="bankStd"></b> standaardvragen in de quiz. Hier voeg je jullie eigen vragen toe. Ze komen in de categorie “Eigen vragen” en worden in deze browser bewaard. Elke vraag krijgt 2 tot 4 antwoorden op een eigen regel; zet een <b>*</b> voor het juiste antwoord en laat een lege regel tussen vragen. Voor een fotovraag voeg je een regel <b>Foto:</b> toe met de link naar een afbeelding (beginnend met https://).</p>
   <pre>Wat is de hoofdstad van België?
 *Brussel
 Antwerpen
 Gent
-Luik</pre>
+Luik
+
+Welk gebouw is dit?
+Foto: https://voorbeeld.be/atomium.jpg
+*Atomium
+Eiffeltoren
+Space Needle
+Euromast</pre>
   <textarea id="bankTxt" spellcheck="false" placeholder="Jullie eigen vragen…"></textarea>
   <p id="bankMsg" class="mute"></p>
   <p class="mute" id="usedMsg"></p>
@@ -767,6 +782,116 @@ const STD = [
 ["Rekenen & algemeen", "Op welke datum valt Valentijnsdag?", "14 februari", "14 maart", "1 februari", "21 maart"],
 ["Rekenen & algemeen", "Welk sterrenbeeld hoort bij 1 januari?", "Steenbok", "Waterman", "Boogschutter", "Vissen"]
 ];
+// ---------- Fotovragen: vlaggen, getekend als SVG (geen internet nodig) ----------
+const FC = { r: '#d52b1e', w: '#fff', b: '#0039a6', g: '#009246', y: '#fcd116', k: '#000', o: '#ff8200', lb: '#00a1de', db: '#002f6c', dg: '#00573f' };
+const col = c => FC[c] || c;
+function stripes(list, dir) {
+  const tot = list.reduce((a, s) => a + (Array.isArray(s) ? s[1] : 1), 0); let pos = 0;
+  return list.map(s => { const [c, w] = Array.isArray(s) ? s : [s, 1]; const len = (dir === 'h' ? 200 : 300) * w / tot;
+    const r = dir === 'h' ? `<rect x="0" y="${pos}" width="300" height="${len + .5}" fill="${col(c)}"/>` : `<rect x="${pos}" y="0" width="${len + .5}" height="200" fill="${col(c)}"/>`;
+    pos += len; return r; }).join('');
+}
+function nordic(bg, cross, edge) {
+  // cross centre at 1/3 of the width (ratios approximated)
+  let s = `<rect width="300" height="200" fill="${bg}"/>`;
+  if (edge) s += `<rect x="80" y="0" width="56" height="200" fill="${edge}"/><rect x="0" y="72" width="300" height="56" fill="${edge}"/>`;
+  return s + `<rect x="92" y="0" width="32" height="200" fill="${cross}"/><rect x="0" y="84" width="300" height="32" fill="${cross}"/>`;
+}
+const star = (cx, cy, R, fill) => { let p = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? R * .382 : R; p.push((cx + rr * Math.cos(a)).toFixed(1) + ',' + (cy + rr * Math.sin(a)).toFixed(1)); } return `<polygon points="${p.join(' ')}" fill="${fill}"/>`; };
+const FLAGS = {
+  BE: stripes(['k', '#fdda24', '#ef3340'], 'v'),
+  FR: stripes(['#002395', 'w', '#ed2939'], 'v'),
+  IT: stripes(['g', 'w', '#ce2b37'], 'v'),
+  IE: stripes(['#169b62', 'w', '#ff883e'], 'v'),
+  CI: stripes(['#f77f00', 'w', '#009e60'], 'v'),
+  RO: stripes(['#002b7f', '#fcd116', '#ce1126'], 'v'),
+  ML: stripes(['#14b53a', '#fcd116', '#ce1126'], 'v'),
+  GN: stripes(['#ce1126', '#fcd116', '#009460'], 'v'),
+  NG: stripes(['#008751', 'w', '#008751'], 'v'),
+  PE: stripes(['#d91023', 'w', '#d91023'], 'v'),
+  DE: stripes(['k', '#dd0000', '#ffce00'], 'h'),
+  NL: stripes(['#ae1c28', 'w', '#21468b'], 'h'),
+  AT: stripes(['#ed2939', 'w', '#ed2939'], 'h'),
+  HU: stripes(['#ce2939', 'w', '#477050'], 'h'),
+  BG: stripes(['w', '#00966e', '#d62612'], 'h'),
+  EE: stripes(['#0072ce', 'k', 'w'], 'h'),
+  LT: stripes(['#fdb913', '#006a44', '#c1272d'], 'h'),
+  RU: stripes(['w', '#0039a6', '#d52b1e'], 'h'),
+  LU: stripes(['#ed2939', 'w', '#00a1de'], 'h'),
+  AM: stripes(['#d90012', '#0033a0', '#f2a800'], 'h'),
+  YE: stripes(['#ce1126', 'w', 'k'], 'h'),
+  SL: stripes(['#1eb53a', 'w', '#0072c6'], 'h'),
+  GA: stripes(['#009e60', '#fcd116', '#3a75c4'], 'h'),
+  CO: stripes([['#fcd116', 2], ['#003893', 1], ['#ce1126', 1]], 'h'),
+  UA: stripes(['#0057b7', '#ffd700'], 'h'),
+  PL: stripes(['w', '#dc143c'], 'h'),
+  TH: stripes([['#a51931', 1], ['w', 1], ['#2d2a4a', 2], ['w', 1], ['#a51931', 1]], 'h'),
+  SE: nordic('#006aa7', '#fecc00'),
+  DK: nordic('#c8102e', '#fff'),
+  FI: nordic('#fff', '#002f6c'),
+  NO: nordic('#ba0c2f', '#00205b', '#fff'),
+  IS: nordic('#02529c', '#dc1e35', '#fff'),
+  JP: '<rect width="300" height="200" fill="#fff"/><circle cx="150" cy="100" r="60" fill="#bc002d"/>',
+  BD: '<rect width="300" height="200" fill="#006a4e"/><circle cx="135" cy="100" r="60" fill="#f42a41"/>',
+  CH: '<rect width="300" height="200" fill="#d52b1e"/><rect x="132" y="45" width="36" height="110" fill="#fff"/><rect x="95" y="82" width="110" height="36" fill="#fff"/>',
+  CZ: '<rect width="300" height="100" fill="#fff"/><rect y="100" width="300" height="100" fill="#d7141a"/><polygon points="0,0 150,100 0,200" fill="#11457e"/>',
+  JM: '<rect width="300" height="200" fill="#009b3a"/><polygon points="0,0 150,100 0,200" fill="#000"/><polygon points="300,0 150,100 300,200" fill="#000"/><path d="M0 0L300 200M300 0L0 200" stroke="#fed100" stroke-width="30"/>',
+  LA: stripes([['#ce1126', 1], ['#002868', 2], ['#ce1126', 1]], 'h') + '<circle cx="150" cy="100" r="40" fill="#fff"/>',
+  BJ: '<rect width="300" height="200" fill="#fcd116"/><rect y="100" width="300" height="100" fill="#e8112d"/><rect width="120" height="200" fill="#008751"/>',
+  MG: '<rect width="300" height="100" fill="#fc3d32"/><rect y="100" width="300" height="100" fill="#007e3a"/><rect width="100" height="200" fill="#fff"/>',
+  VN: '<rect width="300" height="200" fill="#da251d"/>' + star(150, 103, 62, '#ffff00'),
+  CL: '<rect width="300" height="200" fill="#fff"/><rect y="100" width="300" height="100" fill="#d52b1e"/><rect width="100" height="100" fill="#0039a6"/>' + star(50, 52, 26, '#fff'),
+  GR: (() => { let s = ''; for (let i = 0; i < 9; i++) s += `<rect y="${i * 200 / 9}" width="300" height="${200 / 9 + .5}" fill="${i % 2 ? '#fff' : '#0d5eaf'}"/>`;
+    return s + `<rect width="${200 * 5 / 9}" height="${200 * 5 / 9}" fill="#0d5eaf"/><rect x="${200 * 2 / 9}" width="${200 / 9}" height="${200 * 5 / 9}" fill="#fff"/><rect y="${200 * 2 / 9}" width="${200 * 5 / 9}" height="${200 / 9}" fill="#fff"/>`; })()
+};
+const flagSvg = code => FLAGS[code] ? `<svg class="flag" viewBox="0 0 300 200" role="img" aria-label="vlag">${FLAGS[code]}</svg>` : '';
+// [categorie, vraag, afbeelding, juist antwoord, fout, fout, fout]
+const PICS = [
+  ['BE', 'België', 'Duitsland', 'Roemenië', 'Frankrijk'],
+  ['FR', 'Frankrijk', 'Nederland', 'Rusland', 'Italië'],
+  ['IT', 'Italië', 'Ierland', 'Mexico', 'Hongarije'],
+  ['IE', 'Ierland', 'Ivoorkust', 'Italië', 'India'],
+  ['CI', 'Ivoorkust', 'Ierland', 'Niger', 'India'],
+  ['RO', 'Roemenië', 'Colombia', 'Moldavië', 'Andorra'],
+  ['ML', 'Mali', 'Guinee', 'Senegal', 'Kameroen'],
+  ['GN', 'Guinee', 'Mali', 'Ghana', 'Senegal'],
+  ['NG', 'Nigeria', 'Ierland', 'Pakistan', 'Ivoorkust'],
+  ['PE', 'Peru', 'Oostenrijk', 'Canada', 'Letland'],
+  ['DE', 'Duitsland', 'België', 'Oostenrijk', 'Spanje'],
+  ['NL', 'Nederland', 'Luxemburg', 'Frankrijk', 'Rusland'],
+  ['AT', 'Oostenrijk', 'Letland', 'Peru', 'Denemarken'],
+  ['HU', 'Hongarije', 'Italië', 'Bulgarije', 'Iran'],
+  ['BG', 'Bulgarije', 'Hongarije', 'Litouwen', 'Italië'],
+  ['EE', 'Estland', 'Letland', 'Litouwen', 'Finland'],
+  ['LT', 'Litouwen', 'Bolivia', 'Ghana', 'Estland'],
+  ['RU', 'Rusland', 'Slovenië', 'Servië', 'Nederland'],
+  ['LU', 'Luxemburg', 'Nederland', 'Kroatië', 'Paraguay'],
+  ['AM', 'Armenië', 'Colombia', 'Venezuela', 'Georgië'],
+  ['YE', 'Jemen', 'Egypte', 'Syrië', 'Irak'],
+  ['SL', 'Sierra Leone', 'Gabon', 'Rwanda', 'Gambia'],
+  ['GA', 'Gabon', 'Sierra Leone', 'Rwanda', 'Bolivia'],
+  ['CO', 'Colombia', 'Ecuador', 'Venezuela', 'Armenië'],
+  ['UA', 'Oekraïne', 'Zweden', 'Kazachstan', 'Roemenië'],
+  ['PL', 'Polen', 'Indonesië', 'Monaco', 'Oostenrijk'],
+  ['TH', 'Thailand', 'Costa Rica', 'Laos', 'Cambodja'],
+  ['SE', 'Zweden', 'Finland', 'Oekraïne', 'Denemarken'],
+  ['DK', 'Denemarken', 'Zwitserland', 'Noorwegen', 'Engeland'],
+  ['FI', 'Finland', 'Zweden', 'Griekenland', 'IJsland'],
+  ['NO', 'Noorwegen', 'IJsland', 'Denemarken', 'Faeröer'],
+  ['IS', 'IJsland', 'Noorwegen', 'Faeröer', 'Finland'],
+  ['JP', 'Japan', 'Bangladesh', 'Zuid-Korea', 'China'],
+  ['BD', 'Bangladesh', 'Japan', 'Palau', 'Pakistan'],
+  ['CH', 'Zwitserland', 'Denemarken', 'Oostenrijk', 'Malta'],
+  ['CZ', 'Tsjechië', 'Slowakije', 'Filipijnen', 'Polen'],
+  ['JM', 'Jamaica', 'Zuid-Afrika', 'Tanzania', 'Brazilië'],
+  ['LA', 'Laos', 'Thailand', 'Japan', 'Cambodja'],
+  ['BJ', 'Benin', 'Madagaskar', 'Guinee-Bissau', 'Togo'],
+  ['MG', 'Madagaskar', 'Benin', 'Italië', 'Wit-Rusland'],
+  ['VN', 'Vietnam', 'China', 'Noord-Korea', 'Marokko'],
+  ['CL', 'Chili', 'Texas', 'Cuba', 'Puerto Rico'],
+  ['GR', 'Griekenland', 'Uruguay', 'Finland', 'Cyprus']
+].map(([c, ...a]) => ['Vlaggen', 'Van welk land is deze vlag?', 'flag:' + c, ...a]);
+
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -776,6 +901,7 @@ const SHAPES = [
   '<svg class="sh" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="#fff"/></svg>',
   '<svg class="sh" viewBox="0 0 40 40"><rect x="4" y="4" width="32" height="32" rx="4" fill="#fff"/></svg>'
 ];
+const media = img => !img ? '' : img.startsWith('flag:') ? flagSvg(img.slice(5)) : /^https:\/\//.test(img) ? `<img src="${esc(img)}" alt="" referrerpolicy="no-referrer">` : '';
 const badge = k => `<span class="badge">${SHAPES[k]}</span>`;
 const AVC = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#6366f1', '#a855f7', '#ec4899', '#0ea5e9'];
 function avatar(name) {
@@ -948,7 +1074,7 @@ function startHost() {
       s.phase = game.phase; s.i = game.i; s.total = game.qs.length;
       const q = game.qs[game.i];
       if (game.phase === 'q') {
-        s.cat = q.cat; s.q = q.q; s.opts = q.opts; s.remaining = Math.max(0, game.endsAt - Date.now()); s.dur = game.dur;
+        s.cat = q.cat; s.img = q.img; s.q = q.q; s.opts = q.opts; s.remaining = Math.max(0, game.endsAt - Date.now()); s.dur = game.dur;
         s.answered = p.answer ? p.answer.c : null;
       } else if (game.phase === 'reveal') {
         s.q = q.q; s.opts = q.opts; s.correct = q.c; s.answered = p.answer ? p.answer.c : null;
@@ -974,19 +1100,23 @@ function startHost() {
   function parseCustom(txt) {
     const out = [], bad = [];
     txt.replace(/\r/g, '').split(/\n\s*\n/).map(b => b.trim()).filter(Boolean).forEach((b, n) => {
-      const lines = b.split('\n').map(l => l.trim()).filter(Boolean);
+      let lines = b.split('\n').map(l => l.trim()).filter(Boolean);
+      const fl = lines.find(l => /^foto:/i.test(l)), img = fl ? fl.replace(/^foto:\s*/i, '') : '';
+      if (fl && !/^https:\/\//.test(img)) { bad.push(n + 1); return; }
+      lines = lines.filter(l => l !== fl);
       const q = lines[0], ans = lines.slice(1);
       const ci = ans.findIndex(a => a.startsWith('*'));
       if (!q || ans.length < 2 || ans.length > 4 || ci < 0 || ans.filter(a => a.startsWith('*')).length > 1) { bad.push(n + 1); return; }
       const right = ans[ci].slice(1).trim();
-      out.push([q, right, ...ans.filter((_, k) => k !== ci)]);
+      out.push([q, img, right, ...ans.filter((_, k) => k !== ci)]);
     });
     return { out, bad };
   }
   const OWN = 'Eigen vragen', MIX = 'Alle categorieën gemixt';
   function bank() {
     const own = parseCustom(store.get('custom', '')).out.map(a => [OWN, ...a]);
-    return STD.concat(own).map(a => ({ cat: a[0], key: a[1], q: a[1], right: a[2], wrong: a.slice(3) }));
+    const one = a => ({ cat: a[0], q: a[1], img: a[2], key: a[2] ? a[1] + ' ' + a[2] : a[1], right: a[3], wrong: a.slice(4) });
+    return STD.map(a => one([a[0], a[1], '', ...a.slice(2)])).concat(PICS.map(one), own.map(one));
   }
   // Questions are never repeated: each asked question is remembered in this browser and skipped from then on.
   const freshOf = cat => { const used = new Set(store.get('used', [])); return bank().filter(x => (cat === MIX || x.cat === cat) && !used.has(x.key)); };
@@ -1009,10 +1139,13 @@ function startHost() {
   }
   function pickQuestions(n, cat) {
     const used = new Set(store.get('used', []));
-    const pick = shuffle(freshOf(cat)).slice(0, n);
+    // In a mixed round, photo questions only come up now and then: at most 2 per round.
+    let pool = shuffle(freshOf(cat));
+    if (cat === MIX) { let k = 0; const pics = pool.filter(x => x.img && k++ < 2 && Math.random() < .6); pool = pics.concat(pool.filter(x => !x.img)); pool = shuffle(pool.slice(0, n)).concat(pool.slice(n)); }
+    const pick = pool.slice(0, n);
     pick.forEach(x => used.add(x.key));
     store.set('used', [...used]);
-    return pick.map(x => { const opts = shuffle([x.right, ...x.wrong]); return { cat: x.cat, q: x.q, opts, c: opts.indexOf(x.right) }; });
+    return pick.map(x => { const opts = shuffle([x.right, ...x.wrong]); return { cat: x.cat, q: x.q, img: x.img, opts, c: opts.indexOf(x.right) }; });
   }
 
   // ----- game flow -----
@@ -1039,6 +1172,7 @@ function startHost() {
     $('#qCat').textContent = q.cat;
     $('#prog').innerHTML = game.qs.map((_, k) => `<i class="${k < game.i ? 'done' : k === game.i ? 'now' : ''}"></i>`).join('');
     $('#qText').textContent = q.q;
+    $('#qImg').innerHTML = media(q.img); $('#qImg').classList.toggle('hide', !q.img); $('.qcard').classList.toggle('hasimg', !!q.img);
     $('#qOpts').classList.remove('revealed'); $('#vQ').classList.remove('rev');
     $('#qOpts').innerHTML = q.opts.map((o, k) => `<div class="ans c${k}">${badge(k)}<span class="t">${esc(o)}</span><span class="n"></span><span class="fill"></span></div>`).join('');
     $('#qBoard').innerHTML = '';
@@ -1126,7 +1260,7 @@ function startHost() {
 
   // ----- bank modal -----
   function openBank() {
-    $('#bankStd').textContent = STD.length;
+    $('#bankStd').textContent = STD.length + PICS.length;
     $('#bankTxt').value = store.get('custom', '');
         bankInfo();
     $('#mBank').classList.remove('hide');
@@ -1264,7 +1398,7 @@ function startPlayer(code0) {
     shownAt = performance.now() - (s.dur - s.remaining);
     pv.innerHTML = `<div style="display:flex;flex-direction:column;gap:12px;flex:1">
       <div class="pqhead"><div class="row" style="gap:6px"><span class="pill">${s.i + 1} / ${s.total}</span>${s.cat ? `<span class="pill cat">${esc(s.cat)}</span>` : ''}</div><span class="ptime"></span></div>
-      <div class="pbar"><b></b></div><div class="pq glass"></div>
+      <div class="pbar"><b></b></div>${s.img ? `<div class="pimg">${media(s.img)}</div>` : ''}<div class="pq glass"></div>
       <div class="pbtns">${s.opts.map((o, k) => `<button class="c${k}" data-k="${k}" type="button">${badge(k)}<span></span></button>`).join('')}</div></div>`;
     pv.querySelector('.pq').textContent = s.q;
     pv.querySelectorAll('.pbtns button').forEach(btn => {
