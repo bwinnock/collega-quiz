@@ -83,6 +83,10 @@ main{flex:1;display:flex;flex-direction:column}
 .settings{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:12px}
 .settings label{font-size:13px;font-weight:600;color:var(--mute);display:grid;gap:6px;text-transform:none}
 .fresh{margin:12px 0 0;font-size:14px;color:var(--mute)}.fresh.warn{color:var(--acc)}.fresh.low{color:var(--bad);font-weight:600}
+.lghint{margin:6px 0 0;font-size:14px;font-weight:700;color:var(--ok)}
+.board.league{margin-top:clamp(16px,3vh,30px);margin-bottom:90px}
+#vEnd .board{text-align:left}
+.lgx{font-size:.7em;color:var(--mute);font-weight:600}
 .setfoot{display:flex;align-items:center;gap:16px;justify-content:space-between;margin-top:16px;flex-wrap:wrap}
 .toggle{display:flex;gap:12px;align-items:center;font-size:15px;color:var(--mute);cursor:pointer}
 .toggle input{appearance:none;width:48px;height:28px;min-height:0;padding:0;border-radius:99px;background:rgba(255,255,255,.18);border:0;position:relative;cursor:pointer;transition:background .2s}
@@ -254,7 +258,7 @@ form.card label{font-size:14px;font-weight:600;color:var(--mute);margin-top:6px}
 <div class="wrap">
   <header class="bar">
     <div class="logo"><span class="mark"><b class="c0"></b><b class="c1"></b><b class="c2"></b><b class="c3"></b></span>Trivial Time</div>
-    <div class="row"><button id="bBank" type="button">Vragen beheren</button><button id="bFull" type="button">Volledig scherm</button></div>
+    <div class="row"><button id="bLeague" type="button">Klassement</button><button id="bBank" type="button">Vragen beheren</button><button id="bFull" type="button">Volledig scherm</button></div>
   </header>
   <main>
   <section id="vLobby" class="lobby">
@@ -276,6 +280,7 @@ form.card label{font-size:14px;font-weight:600;color:var(--mute);margin-top:6px}
           <label>Seconden per vraag<select id="sT"><option>10</option><option selected>15</option><option>20</option><option>30</option></select></label>
         </div>
         <p class="fresh" id="fresh"></p>
+        <p class="lghint hide" id="lgHint"></p>
         <div class="setfoot">
           <label class="toggle"><input type="checkbox" id="sAuto" checked> Automatisch naar de volgende vraag</label>
           <div class="row"><span class="net" id="net">Verbinden…</span><button class="go" id="bStart" type="button" disabled>Start de quiz</button></div>
@@ -299,6 +304,14 @@ form.card label{font-size:14px;font-weight:600;color:var(--mute);margin-top:6px}
   </main>
 </div>
 <div class="fab"><button class="hide" id="bSkip" type="button">Stop de tijd</button><button class="go hide" id="bNext" type="button"><span></span><i></i></button><button class="go hide" id="bAgain" type="button">Nieuwe ronde</button></div>
+<div class="modal hide" id="mLeague"><div>
+  <h2 style="font-size:30px">Klassement</h2>
+  <p class="mute">Een quiz telt alleen mee als precies deze spelers meedoen, niet meer en niet minder. Hoofdletters en accenten maken niet uit.</p>
+  <label class="mute" style="display:grid;gap:6px;font-size:14px">Spelers van het klassement, gescheiden door komma's<input id="lgNames"></label>
+  <div id="lgTable"></div>
+  <div id="lgHist"></div>
+  <div class="row"><button class="go" id="lgSave" type="button">Namen opslaan</button><button id="lgUndo" type="button">Laatste quiz schrappen</button><button id="lgReset" type="button">Klassement wissen</button><button id="lgClose" type="button">Sluiten</button></div>
+</div></div>
 <div class="modal hide" id="mBank"><div>
   <h2 style="font-size:30px">Vragen beheren</h2>
   <p class="mute">Er zitten <b id="bankStd"></b> standaardvragen in de quiz. Hier voeg je jullie eigen vragen toe. Ze komen in de categorie “Eigen vragen” en worden in deze browser bewaard. Elke vraag krijgt 2 tot 4 antwoorden op een eigen regel; zet een <b>*</b> voor het juiste antwoord en laat een lege regel tussen vragen. Voor een fotovraag voeg je een regel <b>Foto:</b> toe met de link naar een afbeelding (beginnend met https://).</p>
@@ -1093,7 +1106,8 @@ function startHost() {
       } else if (game.phase === 'reveal') {
         s.q = q.q; s.opts = q.opts; s.correct = q.c; s.answered = p.answer ? p.answer.c : null;
         s.gain = p.last; s.rank = rankOf(p); s.board = boardFor(p);
-      } else if (game.phase === 'end') { s.rank = rankOf(p); s.board = boardFor(p); }
+      } else if (game.phase === 'end') { s.rank = rankOf(p); s.board = boardFor(p);
+        if (game.leagueCounted) s.league = leagueTable().map((x, k) => [k + 1, x.name, x.pts, x.wins, norm(x.name) === norm(p.name) ? 1 : 0]); }
     }
     try { c.send(s); } catch (e) {}
   }
@@ -1108,6 +1122,7 @@ function startHost() {
     $('#pcount').innerHTML = `<b>${online.length}</b>${online.length === 1 ? 'speler' : 'spelers'}`;
     $('#bStart').disabled = !online.length;
     if ($('#fresh') && !game) freshInfo();
+    if ($('#lgHint')) { const ok = online.length && leagueMatch(list.map(p => p.name)); $('#lgHint').textContent = ok ? 'Deze quiz telt mee voor het klassement' : ''; $('#lgHint').classList.toggle('hide', !ok); }
   }
 
   // ----- question bank -----
@@ -1247,10 +1262,57 @@ function startHost() {
       requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.transition = 'width 8s linear'; bar.style.width = '100%'; }));
     }
   }
+  // ----- klassement: telt alleen mee als precies de vaste groep speelt -----
+  const LG_DEF = ['Bart', 'Gégé', 'Quizkonijn'];
+  const norm = n => String(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+  const league = () => { const l = store.get('league', null) || {}; return { group: Array.isArray(l.group) && l.group.length ? l.group : LG_DEF, games: Array.isArray(l.games) ? l.games : [] }; };
+  function leagueMatch(names) {
+    const g = league().group.map(norm).sort(), n = names.map(norm).sort();
+    return g.length === n.length && g.every((x, i) => x === n[i]);
+  }
+  function leagueTable() {
+    const lg = league(), rows = new Map(lg.group.map(n => [norm(n), { name: n, pts: 0, wins: 0, played: 0, quiz: 0 }]));
+    lg.games.forEach(gm => {
+      const sc = Object.entries(gm.s || {});
+      sc.forEach(([n, v]) => {
+        const row = rows.get(norm(n)); if (!row) return;
+        const rank = 1 + sc.filter(([, w]) => w > v).length;
+        row.played++; row.quiz += v; row.pts += [0, 3, 2, 1][rank] || 0; if (rank === 1) row.wins++;
+      });
+    });
+    return [...rows.values()].sort((a, b) => b.pts - a.pts || b.wins - a.wins || b.quiz - a.quiz);
+  }
+  function leagueHtml(title) {
+    const t = leagueTable(), n = league().games.length;
+    return `<div class="board league"><h3>${esc(title)} · ${n} ${n === 1 ? 'quiz' : 'quizzen'} gespeeld · 3-2-1 punten per quiz</h3>` + t.map((r, k) =>
+      `<div class="brow${k === 0 && r.pts ? ' first' : ''}"><span class="r">${k + 1}</span>${avatar(r.name)}<span class="nm">${esc(r.name)}</span><span class="lgx">${r.wins}× gewonnen</span><span>${r.pts} pt</span></div>`).join('') + '</div>';
+  }
+  function recordLeague() {
+    if (!game || game.leagueDone) return false;
+    game.leagueDone = true;
+    const list = [...players.values()];
+    if (!leagueMatch(list.map(p => p.name))) return false;
+    const lg = league(), byNorm = new Map(lg.group.map(n => [norm(n), n])), sc = {};
+    list.forEach(p => sc[byNorm.get(norm(p.name))] = p.score);
+    const d = new Date();
+    lg.games.push({ d: d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'), s: sc });
+    store.set('league', lg);
+    return true;
+  }
+  function openLeague() {
+    const lg = league();
+    $('#lgNames').value = lg.group.join(', ');
+    $('#lgTable').innerHTML = leagueHtml('Stand');
+    $('#lgHist').innerHTML = lg.games.length ? '<div class="board"><h3>Laatste quizzen</h3>' + lg.games.slice(-10).reverse().map(gm =>
+      `<div class="brow" style="grid-template-columns:minmax(0,1fr)"><span class="nm" style="font-size:16px;white-space:normal">${esc(gm.d)} · ${Object.entries(gm.s).sort((a, b) => b[1] - a[1]).map(([n, v]) => esc(n) + ' ' + v).join(' · ')}</span></div>`).join('') + '</div>' : '<p class="mute">Nog geen quizzen in het klassement.</p>';
+    $('#mLeague').classList.remove('hide');
+  }
+
   function finish() {
     clearTimeout(autoT);
     game.phase = 'end';
     const r = ranked();
+    game.leagueCounted = recordLeague();
     show('#vEnd');
     const v = $('#vEnd');
     if (!r.length) { v.innerHTML = '<div class="drum"><h1>Geen spelers meer</h1></div>'; $('#bAgain').classList.remove('hide'); return; }
@@ -1263,10 +1325,12 @@ function startHost() {
       v.innerHTML = `<div class="winner">${CROWN}<p class="wlabel">${winners.length > 1 ? 'GEDEELDE WINNAARS' : 'WINNAAR'}</p>
         <div class="wname">${winners.map(p => esc(p.name)).join(' & ')}</div><div class="wscore"><span id="wsc">0</span> punten</div></div>
         <div class="podium">${pod}</div>
-        <div class="board" id="endBoard">${r.slice(3).map((p, k) => `<div class="brow"><span class="r">${k + 4}</span>${avatar(p.name)}<span class="nm">${esc(p.name)}</span><span></span><span>${p.score}</span></div>`).join('')}</div>`;
+        <div class="board" id="endBoard">${r.slice(3).map((p, k) => `<div class="brow"><span class="r">${k + 4}</span>${avatar(p.name)}<span class="nm">${esc(p.name)}</span><span></span><span>${p.score}</span></div>`).join('')}</div>
+        ${game.leagueCounted ? leagueHtml('Klassement') : ''}`;
       const t0 = performance.now();
       (function up(t) { const f = Math.min(1, (t - t0) / 1500); const el = $('#wsc'); if (!el) return; el.textContent = Math.round(top * (1 - (1 - f) ** 3)); if (f < 1) requestAnimationFrame(up); })(t0);
       confetti(); setTimeout(() => confetti(3500), 2200);
+      if (game.leagueCounted) setTimeout(() => { const el = $('.board.league'); if (el && game && game.phase === 'end') el.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, 5000);
       $('#bAgain').classList.remove('hide');
     }, 3200);
   }
@@ -1295,6 +1359,12 @@ function startHost() {
     else (el.requestFullscreen || el.webkitRequestFullscreen).call(el); } catch (e) {} };
   if (!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)) $('#bFull').classList.add('hide');
   $('#bBank').onclick = openBank;
+  $('#bLeague').onclick = openLeague;
+  $('#lgClose').onclick = () => $('#mLeague').classList.add('hide');
+  $('#lgSave').onclick = () => { const n = $('#lgNames').value.split(',').map(x => x.trim()).filter(Boolean).slice(0, 20); if (n.length < 2) return; const lg = league(); lg.group = n; store.set('league', lg); openLeague(); updateLobby(); };
+  const armed = (btn, label, fn) => { let t = 0; btn.onclick = () => { if (Date.now() - t > 4000) { t = Date.now(); btn.textContent = 'Zeker? Klik nog eens'; setTimeout(() => btn.textContent = label, 4000); return; } t = 0; btn.textContent = label; fn(); }; };
+  armed($('#lgUndo'), 'Laatste quiz schrappen', () => { const lg = league(); lg.games.pop(); store.set('league', lg); openLeague(); });
+  armed($('#lgReset'), 'Klassement wissen', () => { const lg = league(); lg.games = []; store.set('league', lg); openLeague(); });
   $('#bankClose').onclick = () => $('#mBank').classList.add('hide');
   $('#bankTxt').oninput = bankInfo;
   $('#bankSave').onclick = () => { store.set('custom', $('#bankTxt').value); bankInfo(); fillCats(); $('#bankMsg').textContent = 'Opgeslagen. ' + $('#bankMsg').textContent; };
@@ -1459,6 +1529,8 @@ function startPlayer(code0) {
       <div class="big">${s.rank === 1 ? 'Jij wint!' : s.rank <= 3 ? 'Op het podium!' : 'Goed gespeeld!'}</div>
       <p class="mute">Je eindigde op plek ${s.rank} met ${s.score} punten. Bedankt voor het meedoen!</p></div>`;
     pv.insertAdjacentHTML('beforeend', pBoard(s.board, 'Eindstand'));
+    if (Array.isArray(s.league) && s.league.length) pv.insertAdjacentHTML('beforeend', `<div class="pboard glass"><h3>Klassement (3-2-1 punten per quiz)</h3>${s.league.map(([k, n, pt, w, me]) =>
+      `<div class="prow${me ? ' me' : ''}"><span class="r">${+k}</span>${avatar(n)}<span class="nm">${esc(n)}</span><span class="d" style="color:var(--mute)">${+w}× gewonnen</span><b>${+pt} pt</b></div>`).join('')}</div>`);
     if (s.rank === 1 && !celebrated) { celebrated = true; confetti(); }
   }
 
