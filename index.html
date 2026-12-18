@@ -994,7 +994,7 @@ function startHost() {
     const sel = $('#sC'), want = sel.value || store.get('sC', MIX), m = new Map();
     freshOf(MIX).forEach(x => m.set(x.cat, (m.get(x.cat) || 0) + 1));
     const all = [...new Set(bank().map(x => x.cat))];
-    sel.innerHTML = [`<option value="${MIX}">${MIX} (${freshOf(MIX).length} nieuw)</option>`, ...all.map(c => `<option value="${esc(c)}">${esc(c)} (${m.get(c) || 0} nieuw)</option>`)].join('');
+    sel.innerHTML = [`<option value="${MIX}">${MIX} (${freshOf(MIX).length})</option>`, ...all.map(c => `<option value="${esc(c)}">${esc(c)} (${m.get(c) || 0})</option>`)].join('');
     sel.value = [...sel.options].some(o => o.value === want) ? want : MIX;
     freshInfo();
   }
