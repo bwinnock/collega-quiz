@@ -83,6 +83,7 @@ main{flex:1;display:flex;flex-direction:column}
 .settings{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:12px}
 .settings label{font-size:13px;font-weight:600;color:var(--mute);display:grid;gap:6px;text-transform:none}
 .fresh{margin:12px 0 0;font-size:14px;color:var(--mute)}.fresh.warn{color:var(--acc)}.fresh.low{color:var(--bad);font-weight:600}
+.cancelled{margin:clamp(16px,3vh,30px) 0 90px;font-size:clamp(17px,1.6vw,22px);font-weight:700;color:var(--bad)}
 .lghint{margin:6px 0 0;font-size:14px;font-weight:700;color:var(--ok)}
 .board.league{margin-top:clamp(16px,3vh,30px);margin-bottom:90px}
 #vEnd .board{text-align:left}
@@ -303,14 +304,14 @@ form.card label{font-size:14px;font-weight:600;color:var(--mute);margin-top:6px}
   <section id="vEnd" class="hide"></section>
   </main>
 </div>
-<div class="fab"><button class="hide" id="bSkip" type="button">Stop de tijd</button><button class="go hide" id="bNext" type="button"><span></span><i></i></button><button class="go hide" id="bAgain" type="button">Nieuwe ronde</button></div>
+<div class="fab"><button class="hide" id="bSkip" type="button">Stop de tijd</button><button class="go hide" id="bNext" type="button"><span></span><i></i></button><button class="hide" id="bCancel" type="button">Quiz annuleren</button><button class="go hide" id="bAgain" type="button">Nieuwe ronde</button></div>
 <div class="modal hide" id="mLeague"><div>
   <h2 style="font-size:30px">Klassement</h2>
   <p class="mute">Een quiz telt alleen mee als precies deze spelers meedoen, niet meer en niet minder. Hoofdletters en accenten maken niet uit.</p>
   <label class="mute" style="display:grid;gap:6px;font-size:14px">Spelers van het klassement, gescheiden door komma's<input id="lgNames"></label>
   <div id="lgTable"></div>
   <div id="lgHist"></div>
-  <div class="row"><button class="go" id="lgSave" type="button">Namen opslaan</button><button id="lgUndo" type="button">Laatste quiz schrappen</button><button id="lgReset" type="button">Klassement wissen</button><button id="lgClose" type="button">Sluiten</button></div>
+  <div class="row"><button class="go" id="lgSave" type="button">Namen opslaan</button><button id="lgUndo" type="button">Laatste quiz annuleren</button><button id="lgReset" type="button">Klassement wissen</button><button id="lgClose" type="button">Sluiten</button></div>
 </div></div>
 <div class="modal hide" id="mBank"><div>
   <h2 style="font-size:30px">Vragen beheren</h2>
@@ -1106,7 +1107,7 @@ function startHost() {
       } else if (game.phase === 'reveal') {
         s.q = q.q; s.opts = q.opts; s.correct = q.c; s.answered = p.answer ? p.answer.c : null;
         s.gain = p.last; s.rank = rankOf(p); s.board = boardFor(p);
-      } else if (game.phase === 'end') { s.rank = rankOf(p); s.board = boardFor(p);
+      } else if (game.phase === 'end') { s.rank = rankOf(p); s.board = boardFor(p); s.cancelled = !game.leagueCounted && !!game.leagueMatched;
         if (game.leagueCounted) s.league = leagueTable().map((x, k) => [k + 1, x.name, x.pts, x.wins, norm(x.name) === norm(p.name) ? 1 : 0]); }
     }
     try { c.send(s); } catch (e) {}
@@ -1178,7 +1179,7 @@ function startHost() {
   }
 
   // ----- game flow -----
-  function show(v) { ['#vLobby', '#vQ', '#vEnd'].forEach(s => $(s).classList.toggle('hide', s !== v)); ['#bNext', '#bSkip', '#bAgain'].forEach(b => $(b).classList.add('hide')); }
+  function show(v) { ['#vLobby', '#vQ', '#vEnd'].forEach(s => $(s).classList.toggle('hide', s !== v)); ['#bNext', '#bSkip', '#bAgain', '#bCancel'].forEach(b => $(b).classList.add('hide')); }
   function start() {
     const n = +$('#sN').value, dur = +$('#sT').value * 1000;
     players.forEach(p => { p.score = 0; p.answer = null; p.last = null; });
@@ -1312,7 +1313,7 @@ function startHost() {
     clearTimeout(autoT);
     game.phase = 'end';
     const r = ranked();
-    game.leagueCounted = recordLeague();
+    game.leagueCounted = game.leagueMatched = recordLeague();
     show('#vEnd');
     const v = $('#vEnd');
     if (!r.length) { v.innerHTML = '<div class="drum"><h1>Geen spelers meer</h1></div>'; $('#bAgain').classList.remove('hide'); return; }
@@ -1330,6 +1331,7 @@ function startHost() {
       const t0 = performance.now();
       (function up(t) { const f = Math.min(1, (t - t0) / 1500); const el = $('#wsc'); if (!el) return; el.textContent = Math.round(top * (1 - (1 - f) ** 3)); if (f < 1) requestAnimationFrame(up); })(t0);
       confetti(); setTimeout(() => confetti(3500), 2200);
+      if (game.leagueCounted) $('#bCancel').classList.remove('hide');
       if (game.leagueCounted) setTimeout(() => { const el = $('.board.league'); if (el && game && game.phase === 'end') el.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, 5000);
       $('#bAgain').classList.remove('hide');
     }, 3200);
@@ -1363,7 +1365,18 @@ function startHost() {
   $('#lgClose').onclick = () => $('#mLeague').classList.add('hide');
   $('#lgSave').onclick = () => { const n = $('#lgNames').value.split(',').map(x => x.trim()).filter(Boolean).slice(0, 20); if (n.length < 2) return; const lg = league(); lg.group = n; store.set('league', lg); openLeague(); updateLobby(); };
   const armed = (btn, label, fn) => { let t = 0; btn.onclick = () => { if (Date.now() - t > 4000) { t = Date.now(); btn.textContent = 'Zeker? Klik nog eens'; setTimeout(() => btn.textContent = label, 4000); return; } t = 0; btn.textContent = label; fn(); }; };
-  armed($('#lgUndo'), 'Laatste quiz schrappen', () => { const lg = league(); lg.games.pop(); store.set('league', lg); openLeague(); });
+  armed($('#lgUndo'), 'Laatste quiz annuleren', () => { const lg = league(); lg.games.pop(); store.set('league', lg); openLeague();
+    if (game && game.phase === 'end' && game.leagueCounted) cancelShown(); });
+  // Cancel the quiz that was just played (e.g. someone was disturbed): its points leave the klassement. Only on the host screen.
+  function cancelShown() {
+    game.leagueCounted = false; $('#bCancel').classList.add('hide');
+    const el = $('.board.league'); if (el) el.outerHTML = '<p class="cancelled">Deze quiz is geannuleerd en telt niet mee voor het klassement.</p>';
+    broadcast();
+  }
+  armed($('#bCancel'), 'Quiz annuleren', () => {
+    if (!game || game.phase !== 'end' || !game.leagueCounted) return;
+    const lg = league(); lg.games.pop(); store.set('league', lg); cancelShown();
+  });
   armed($('#lgReset'), 'Klassement wissen', () => { const lg = league(); lg.games = []; store.set('league', lg); openLeague(); });
   $('#bankClose').onclick = () => $('#mBank').classList.add('hide');
   $('#bankTxt').oninput = bankInfo;
@@ -1529,6 +1542,7 @@ function startPlayer(code0) {
       <div class="big">${s.rank === 1 ? 'Jij wint!' : s.rank <= 3 ? 'Op het podium!' : 'Goed gespeeld!'}</div>
       <p class="mute">Je eindigde op plek ${s.rank} met ${s.score} punten. Bedankt voor het meedoen!</p></div>`;
     pv.insertAdjacentHTML('beforeend', pBoard(s.board, 'Eindstand'));
+    if (s.cancelled) pv.insertAdjacentHTML('beforeend', '<div class="pboard glass"><p class="err" style="margin:0">Deze quiz is geannuleerd en telt niet mee voor het klassement.</p></div>');
     if (Array.isArray(s.league) && s.league.length) pv.insertAdjacentHTML('beforeend', `<div class="pboard glass"><h3>Klassement (3-1-0 punten per quiz)</h3>${s.league.map(([k, n, pt, w, me]) =>
       `<div class="prow${me ? ' me' : ''}"><span class="r">${+k}</span>${avatar(n)}<span class="nm">${esc(n)}</span><span class="d" style="color:var(--mute)">${+w}× gewonnen</span><b>${+pt} pt</b></div>`).join('')}</div>`);
     if (s.rank === 1 && !celebrated) { celebrated = true; confetti(); }
