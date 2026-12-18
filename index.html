@@ -87,7 +87,7 @@ main{flex:1;display:flex;flex-direction:column}
 .lghint{margin:6px 0 0;font-size:14px;font-weight:700;color:var(--ok)}.lghint.no{color:var(--mute);font-weight:600}
 .board.league{margin-top:clamp(16px,3vh,30px);margin-bottom:90px}
 #vEnd .board{text-align:left}
-.lgx{font-size:.7em;color:var(--mute);font-weight:600}
+.lgx{font-size:.7em;color:var(--mute);font-weight:600}.lgrec{margin:0 0 10px;font-size:.95em;color:var(--acc);font-weight:600}.lgrec b{font-weight:800}
 .setfoot{display:flex;align-items:center;gap:16px;justify-content:space-between;margin-top:16px;flex-wrap:wrap}
 .toggle{display:flex;gap:12px;align-items:center;font-size:15px;color:var(--mute);cursor:pointer}
 .toggle input{appearance:none;width:48px;height:28px;min-height:0;padding:0;border-radius:99px;background:rgba(255,255,255,.18);border:0;position:relative;cursor:pointer;transition:background .2s}
@@ -1108,7 +1108,7 @@ function startHost() {
         s.q = q.q; s.opts = q.opts; s.correct = q.c; s.answered = p.answer ? p.answer.c : null;
         s.gain = p.last; s.rank = rankOf(p); s.board = boardFor(p);
       } else if (game.phase === 'end') { s.rank = rankOf(p); s.board = boardFor(p); s.cancelled = !game.leagueCounted && !!game.leagueMatched;
-        if (game.leagueCounted) s.league = leagueTable().map((x, k) => [k + 1, x.name, x.pts, x.wins, norm(x.name) === norm(p.name) ? 1 : 0]); }
+        if (game.leagueCounted) s.league = leagueTable().map((x, k) => [k + 1, x.name, x.pts, x.wins, norm(x.name) === norm(p.name) ? 1 : 0, x.best]); }
     }
     try { c.send(s); } catch (e) {}
   }
@@ -1277,21 +1277,22 @@ function startHost() {
     return g.length === n.length && g.every((x, i) => x === n[i]);
   }
   function leagueTable() {
-    const lg = league(), rows = new Map(lg.group.map(n => [norm(n), { name: n, pts: 0, wins: 0, played: 0, quiz: 0 }]));
+    const lg = league(), rows = new Map(lg.group.map(n => [norm(n), { name: n, pts: 0, wins: 0, played: 0, quiz: 0, best: 0 }]));
     lg.games.forEach(gm => {
       const sc = Object.entries(gm.s || {});
       sc.forEach(([n, v]) => {
         const row = rows.get(norm(n)); if (!row) return;
         const rank = 1 + sc.filter(([, w]) => w > v).length;
-        row.played++; row.quiz += v; row.pts += [0, 3, 1, 0][rank] || 0; if (rank === 1) row.wins++;
+        row.played++; row.quiz += v; row.best = Math.max(row.best, +v || 0); row.pts += [0, 3, 1, 0][rank] || 0; if (rank === 1) row.wins++;
       });
     });
     return [...rows.values()].sort((a, b) => b.pts - a.pts || b.wins - a.wins || b.quiz - a.quiz);
   }
   function leagueHtml(title) {
-    const t = leagueTable(), n = league().games.length;
-    return `<div class="board league"><h3>${esc(title)} · ${n} ${n === 1 ? 'quiz' : 'quizzen'} gespeeld · 3-1-0 punten per quiz</h3>` + t.map((r, k) =>
-      `<div class="brow${k === 0 && r.pts ? ' first' : ''}"><span class="r">${k + 1}</span>${avatar(r.name)}<span class="nm">${esc(r.name)}</span><span class="lgx">${r.wins}× gewonnen</span><span>${r.pts} pt</span></div>`).join('') + '</div>';
+    const t = leagueTable(), n = league().games.length, top = Math.max(0, ...t.map(r => r.best));
+    const rec = top ? `<p class="lgrec">🏆 Topscore: <b>${top}</b> door ${t.filter(r => r.best === top).map(r => esc(r.name)).join(' & ')}</p>` : '';
+    return `<div class="board league"><h3>${esc(title)} · ${n} ${n === 1 ? 'quiz' : 'quizzen'} gespeeld · 3-1-0 punten per quiz</h3>${rec}` + t.map((r, k) =>
+      `<div class="brow${k === 0 && r.pts ? ' first' : ''}"><span class="r">${k + 1}</span>${avatar(r.name)}<span class="nm">${esc(r.name)}</span><span class="lgx">${r.wins}× gewonnen · topscore ${r.best}${top && r.best === top ? ' 🏆' : ''}</span><span>${r.pts} pt</span></div>`).join('') + '</div>';
   }
   function recordLeague() {
     if (!game || game.leagueDone) return false;
@@ -1548,8 +1549,9 @@ function startPlayer(code0) {
       <p class="mute">Je eindigde op plek ${s.rank} met ${s.score} punten. Bedankt voor het meedoen!</p></div>`;
     pv.insertAdjacentHTML('beforeend', pBoard(s.board, 'Eindstand'));
     if (s.cancelled) pv.insertAdjacentHTML('beforeend', '<div class="pboard glass"><p class="err" style="margin:0">Deze quiz is geannuleerd en telt niet mee voor het klassement.</p></div>');
-    if (Array.isArray(s.league) && s.league.length) pv.insertAdjacentHTML('beforeend', `<div class="pboard glass"><h3>Klassement (3-1-0 punten per quiz)</h3>${s.league.map(([k, n, pt, w, me]) =>
-      `<div class="prow${me ? ' me' : ''}"><span class="r">${+k}</span>${avatar(n)}<span class="nm">${esc(n)}</span><span class="d" style="color:var(--mute)">${+w}× gewonnen</span><b>${+pt} pt</b></div>`).join('')}</div>`);
+    if (Array.isArray(s.league) && s.league.length) pv.insertAdjacentHTML('beforeend', `<div class="pboard glass"><h3>Klassement (3-1-0 punten per quiz)</h3>${(() => { const top = Math.max(0, ...s.league.map(x => +x[5] || 0)), who = s.league.filter(x => top && +x[5] === top).map(x => esc(x[1])).join(' & ');
+      return top ? `<p class="lgrec">🏆 Topscore: <b>${top}</b> door ${who}</p>` : ''; })()}${s.league.map(([k, n, pt, w, me, b]) =>
+      `<div class="prow${me ? ' me' : ''}"><span class="r">${+k}</span>${avatar(n)}<span class="nm">${esc(n)}</span><span class="d" style="color:var(--mute)">${+w}× gew. · top ${+b || 0}</span><b>${+pt} pt</b></div>`).join('')}</div>`);
     if (s.rank === 1 && !celebrated) { celebrated = true; confetti(); }
   }
 
