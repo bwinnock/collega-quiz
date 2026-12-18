@@ -1,4 +1,4 @@
-# Collega Quiz
+# Trivial Time
 
 Dagelijkse quiz voor collega's. Open de pagina op een laptop of tv: die toont een QR-code. Collega's scannen die met hun telefoon, vullen hun naam in en beantwoorden tegelijk elke vraag binnen de tijd.
 
