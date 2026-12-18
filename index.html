@@ -84,7 +84,7 @@ main{flex:1;display:flex;flex-direction:column}
 .settings label{font-size:13px;font-weight:600;color:var(--mute);display:grid;gap:6px;text-transform:none}
 .fresh{margin:12px 0 0;font-size:14px;color:var(--mute)}.fresh.warn{color:var(--acc)}.fresh.low{color:var(--bad);font-weight:600}
 .cancelled{margin:clamp(16px,3vh,30px) 0 90px;font-size:clamp(17px,1.6vw,22px);font-weight:700;color:var(--bad)}
-.lghint{margin:6px 0 0;font-size:14px;font-weight:700;color:var(--ok)}
+.lghint{margin:6px 0 0;font-size:14px;font-weight:700;color:var(--ok)}.lghint.no{color:var(--mute);font-weight:600}
 .board.league{margin-top:clamp(16px,3vh,30px);margin-bottom:90px}
 #vEnd .board{text-align:left}
 .lgx{font-size:.7em;color:var(--mute);font-weight:600}
@@ -1123,7 +1123,12 @@ function startHost() {
     $('#pcount').innerHTML = `<b>${online.length}</b>${online.length === 1 ? 'speler' : 'spelers'}`;
     $('#bStart').disabled = !online.length;
     if ($('#fresh') && !game) freshInfo();
-    if ($('#lgHint')) { const ok = online.length && leagueMatch(list.map(p => p.name)); $('#lgHint').textContent = ok ? 'Deze quiz telt mee voor het klassement' : ''; $('#lgHint').classList.toggle('hide', !ok); }
+    if ($('#lgHint')) {
+      const names = online.map(p => p.name), grp = league().group, ok = leagueMatch(names);
+      const some = names.some(n => grp.map(norm).includes(norm(n)));
+      $('#lgHint').textContent = ok ? 'Deze quiz telt mee voor het klassement' : some ? 'Telt niet mee voor het klassement: enkel als precies ' + grp.join(', ').replace(/, ([^,]*)$/, ' en $1') + ' meespelen' : '';
+      $('#lgHint').classList.toggle('no', !ok); $('#lgHint').classList.toggle('hide', !ok && !some);
+    }
   }
 
   // ----- question bank -----
@@ -1187,7 +1192,7 @@ function startHost() {
     players.forEach((p, id) => { if (!live(p)) players.delete(id); });
     const qs = pickQuestions(n, $('#sC').value);
     if (!qs.length) { freshInfo(); return; }
-    game = { qs, i: -1, dur, phase: 'q' };
+    game = { qs, i: -1, dur, phase: 'q', leagueOk: leagueMatch([...players.values()].filter(live).map(p => p.name)) };
     next();
   }
   function next() {
@@ -1292,7 +1297,7 @@ function startHost() {
     if (!game || game.leagueDone) return false;
     game.leagueDone = true;
     const list = [...players.values()];
-    if (!leagueMatch(list.map(p => p.name))) return false;
+    if (!game.leagueOk || !leagueMatch(list.map(p => p.name))) return false;
     const lg = league(), byNorm = new Map(lg.group.map(n => [norm(n), n])), sc = {};
     list.forEach(p => sc[byNorm.get(norm(p.name))] = p.score);
     const d = new Date();
