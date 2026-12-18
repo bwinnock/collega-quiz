@@ -230,6 +230,14 @@ form.card label{font-size:14px;font-weight:600;color:var(--mute);margin-top:6px}
 .medal.m2{background:linear-gradient(180deg,#e5e7eb,#9ca3af);color:#1f2937}
 .medal.m3{background:linear-gradient(180deg,#f0a868,#b45f2a);color:#3b1d06}
 .medal.mx{background:rgba(255,255,255,.1)}
+.pboard{padding:14px 14px 8px;margin-top:12px;display:grid;gap:6px}
+.pboard h3{font-size:14px;font-weight:600;color:var(--mute);margin:0 0 2px 4px}
+.prow{display:grid;grid-template-columns:26px 30px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 8px;border-radius:12px;font-weight:700;font-size:16px}
+.prow .av{width:30px;height:30px;font-size:12px}
+.prow .r{color:var(--acc);text-align:center;font-weight:900}
+.prow .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prow .d{font-size:13px;color:var(--ok)}
+.prow.me{background:rgba(255,201,60,.16);box-shadow:inset 0 0 0 1px rgba(255,201,60,.45)}
 .pfoot{display:flex;justify-content:flex-end;color:var(--mute);font-size:13px}
 .err{color:var(--bad);font-weight:600}
 @media (max-width:900px){.lobby{grid-template-columns:1fr}.qrbox{max-width:320px}.settings{grid-template-columns:1fr 1fr}.settings label:first-child{grid-column:1/-1}.ans{min-height:84px}}
@@ -1064,6 +1072,12 @@ function startHost() {
   }
 
   function ranked() { return [...players.values()].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)); }
+  // Scoreboard for the phones: [rank, name, score, gain, isMe], top 30 plus the player self.
+  function boardFor(me) {
+    const r = ranked(), out = [];
+    r.forEach(p => { const k = rankOf(p); if (out.length < 30 || p === me) out.push([k, p.name, p.score, p.last || 0, p === me ? 1 : 0]); });
+    return out;
+  }
   function rankOf(p) { const r = ranked(); return r.findIndex(x => x.score === p.score) + 1; }
 
   function sendState(p) {
@@ -1078,8 +1092,8 @@ function startHost() {
         s.answered = p.answer ? p.answer.c : null;
       } else if (game.phase === 'reveal') {
         s.q = q.q; s.opts = q.opts; s.correct = q.c; s.answered = p.answer ? p.answer.c : null;
-        s.gain = p.last; s.rank = rankOf(p);
-      } else if (game.phase === 'end') { s.rank = rankOf(p); }
+        s.gain = p.last; s.rank = rankOf(p); s.board = boardFor(p);
+      } else if (game.phase === 'end') { s.rank = rankOf(p); s.board = boardFor(p); }
     }
     try { c.send(s); } catch (e) {}
   }
@@ -1430,6 +1444,12 @@ function startPlayer(code0) {
       ${ok ? `<div class="gain">+${s.gain} punten</div>` : `<p class="mute">Het juiste antwoord was</p><div class="right"></div>`}
       <p class="mute" style="margin-top:8px">Je staat op plek <b style="color:#fff">${s.rank}</b> met <b style="color:#fff">${s.score}</b> punten</p></div>`;
     const r = pv.querySelector('.right'); if (r) r.textContent = s.opts[s.correct];
+    pv.insertAdjacentHTML('beforeend', pBoard(s.board, 'Tussenstand'));
+  }
+  function pBoard(b, title) {
+    if (!Array.isArray(b) || !b.length) return '';
+    return `<div class="pboard glass"><h3>${title}</h3>${b.map(([k, n, sc, g, me]) =>
+      `<div class="prow${me ? ' me' : ''}"><span class="r">${+k}</span>${avatar(n)}<span class="nm">${esc(n)}${me ? ' (jij)' : ''}</span>${g ? `<span class="d">+${+g}</span>` : '<span></span>'}<b>${+sc}</b></div>`).join('')}</div>`;
   }
   let celebrated = false;
   function viewEnd(s) {
@@ -1438,6 +1458,7 @@ function startPlayer(code0) {
     pv.innerHTML = `<div class="card glass">${s.rank === 1 ? CROWN : ''}<div class="medal ${m}">${s.rank}</div>
       <div class="big">${s.rank === 1 ? 'Jij wint!' : s.rank <= 3 ? 'Op het podium!' : 'Goed gespeeld!'}</div>
       <p class="mute">Je eindigde op plek ${s.rank} met ${s.score} punten. Bedankt voor het meedoen!</p></div>`;
+    pv.insertAdjacentHTML('beforeend', pBoard(s.board, 'Eindstand'));
     if (s.rank === 1 && !celebrated) { celebrated = true; confetti(); }
   }
 
