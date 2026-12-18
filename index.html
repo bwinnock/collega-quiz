@@ -311,7 +311,7 @@ form.card label{font-size:14px;font-weight:600;color:var(--mute);margin-top:6px}
   <label class="mute" style="display:grid;gap:6px;font-size:14px">Spelers van het klassement, gescheiden door komma's<input id="lgNames"></label>
   <div id="lgTable"></div>
   <div id="lgHist"></div>
-  <div class="row"><button class="go" id="lgSave" type="button">Namen opslaan</button><button id="lgUndo" type="button">Laatste quiz annuleren</button><button id="lgReset" type="button">Klassement wissen</button><button id="lgClose" type="button">Sluiten</button></div>
+  <div class="row"><button class="go" id="lgSave" type="button">Namen opslaan</button><button id="lgUndo" type="button">Laatste quiz annuleren</button><button id="lgReset" type="button">Reset klassement</button><button id="lgClose" type="button">Sluiten</button></div>
 </div></div>
 <div class="modal hide" id="mBank"><div>
   <h2 style="font-size:30px">Vragen beheren</h2>
@@ -1377,7 +1377,7 @@ function startHost() {
     if (!game || game.phase !== 'end' || !game.leagueCounted) return;
     const lg = league(); lg.games.pop(); store.set('league', lg); cancelShown();
   });
-  armed($('#lgReset'), 'Klassement wissen', () => { const lg = league(); lg.games = []; store.set('league', lg); openLeague(); });
+  armed($('#lgReset'), 'Reset klassement', () => { const lg = league(); lg.games = []; store.set('league', lg); openLeague(); });
   $('#bankClose').onclick = () => $('#mBank').classList.add('hide');
   $('#bankTxt').oninput = bankInfo;
   $('#bankSave').onclick = () => { store.set('custom', $('#bankTxt').value); bankInfo(); fillCats(); $('#bankMsg').textContent = 'Opgeslagen. ' + $('#bankMsg').textContent; };
