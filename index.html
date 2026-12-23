@@ -1447,6 +1447,7 @@ function startPlayer(code0) {
   $('#app').innerHTML = $('#t-player').innerHTML;
   let id = store.get('pid', null);
   if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); store.set('pid', id); }
+  const langChosen = store.get('lang', null) != null;
   let lang = store.get('lang', /^fr/i.test(navigator.language || '') ? 'fr' : 'nl');
   const FRT = {
     'Doe mee': 'Participer', 'Vul de code van het grote scherm en je naam in.': 'Entre le code affiché sur le grand écran et ton nom.',
@@ -1535,8 +1536,8 @@ function startPlayer(code0) {
     clearTimeout(noStateT);
     setNet(conn && conn.open ? 'Verbonden' : 'Verbonden via relay', true);
     $('#pMe').innerHTML = `${avatar(s.name)}<span>${esc(s.name)}</span><span class="sc">${s.score}</span>`;
-    if (s.phase === 'lobby') viewWait('Je bent binnen!', lang === 'fr' ? 'Regarde le grand écran, le quiz va commencer. ' + s.players + (s.players === 1 ? ' joueur prêt.' : ' joueurs prêts.') : 'Kijk naar het grote scherm, de quiz begint zo. ' + s.players + (s.players === 1 ? ' speler' : ' spelers') + ' klaar.', `<div class="icon ok">${ICON_OK}</div>`);
-    else if (s.phase === 'q') {
+    if (s.phase === 'lobby') { viewLobby(s); return; }
+    if (s.phase === 'q') {
       deadline = performance.now() + s.remaining;
       if (s.answered == null && myAns && myAns.i === s.i) s = { ...s, answered: myAns.k };
       if (s.answered != null) return viewAnswered(s);
@@ -1544,6 +1545,11 @@ function startPlayer(code0) {
     }
     else if (s.phase === 'reveal') { celebrated = false; viewReveal(s); }
     else if (s.phase === 'end') viewEnd(s);
+  }
+  function viewLobby(s) {
+    viewWait('Je bent binnen!', lang === 'fr' ? 'Regarde le grand écran, le quiz va commencer. ' + s.players + (s.players === 1 ? ' joueur prêt.' : ' joueurs prêts.') : 'Kijk naar het grote scherm, de quiz begint zo. ' + s.players + (s.players === 1 ? ' speler' : ' spelers') + ' klaar.', `<div class="icon ok">${ICON_OK}</div>`);
+    pv.querySelector('.card').insertAdjacentHTML('beforeend', `<p class="mute" style="margin:14px 0 6px">Taal van de vragen · Langue des questions</p><div class="plang"><button type="button" data-l="nl" class="${lang === 'nl' ? 'on' : ''}">Nederlands</button><button type="button" data-l="fr" class="${lang === 'fr' ? 'on' : ''}">Français</button></div>`);
+    pv.querySelectorAll('.plang button').forEach(b => b.onclick = () => { setLang(b.dataset.l); if (st) viewLobby(st); else viewLobby(s); });
   }
   function bar() {
     const b = pv.querySelector('.pbar b'), n = pv.querySelector('.ptime');
@@ -1616,7 +1622,7 @@ function startPlayer(code0) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden && joined) { if (!conn || !conn.open) connect(); relaySend({ t: 'hello', name, full: true, lang }); } });
   setLang(lang);
   $('#pLang').onclick = () => { setLang(lang === 'fr' ? 'nl' : 'fr'); if (!joined) viewJoin(); else if (!st) viewWait('Verbinden met de quiz…'); };
-  if (code && name) { joined = true; connect(); viewWait('Verbinden met de quiz…'); }
+  if (code && name && langChosen) { joined = true; connect(); viewWait('Verbinden met de quiz…'); }
   else viewJoin();
 }
 }
