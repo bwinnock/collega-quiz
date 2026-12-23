@@ -87,7 +87,7 @@ main{flex:1;display:flex;flex-direction:column}
 .lghint{margin:6px 0 0;font-size:14px;font-weight:700;color:var(--ok)}.lghint.no{color:var(--mute);font-weight:600}
 .board.league{margin-top:clamp(16px,3vh,30px);margin-bottom:90px}
 #vEnd .board{text-align:left}
-.lgx{font-size:.7em;color:var(--mute);font-weight:600}.lgrec{margin:0 0 10px;font-size:.95em;color:var(--acc);font-weight:600}.lgrec b{font-weight:800}
+.lgx{font-size:.7em;color:var(--mute);font-weight:600}.lgadd{margin:14px 0 4px;text-align:left}.lgadd summary{cursor:pointer;font-weight:700;color:var(--acc)}.lgarow{display:grid;grid-template-columns:minmax(0,1fr) 120px 170px;gap:8px;align-items:center;margin:6px 0}.lgarow span{font-weight:700}.lgrec{margin:0 0 10px;font-size:.95em;color:var(--acc);font-weight:600}.lgrec b{font-weight:800}
 .setfoot{display:flex;align-items:center;gap:16px;justify-content:space-between;margin-top:16px;flex-wrap:wrap}
 .toggle{display:flex;gap:12px;align-items:center;font-size:15px;color:var(--mute);cursor:pointer}
 .toggle input{appearance:none;width:48px;height:28px;min-height:0;padding:0;border-radius:99px;background:rgba(255,255,255,.18);border:0;position:relative;cursor:pointer;transition:background .2s}
@@ -311,6 +311,11 @@ form.card label{font-size:14px;font-weight:600;color:var(--mute);margin-top:6px}
   <label class="mute" style="display:grid;gap:6px;font-size:14px">Spelers van het klassement, gescheiden door komma's<input id="lgNames"></label>
   <div id="lgTable"></div>
   <div id="lgHist"></div>
+  <details class="lgadd"><summary>Gemiste quiz zelf toevoegen</summary>
+    <p class="mute" style="font-size:14px;margin:8px 0">Kies voor elke speler de plaats. De score mag je leeg laten als je die niet meer weet.</p>
+    <div id="lgAddRows"></div>
+    <div class="row"><button class="go" id="lgAdd" type="button">Quiz toevoegen</button><span class="mute" id="lgAddMsg" style="font-size:14px;align-self:center"></span></div>
+  </details>
   <div class="row"><button class="go" id="lgSave" type="button">Namen opslaan</button><button id="lgUndo" type="button">Laatste quiz annuleren</button><button id="lgReset" type="button">Reset klassement</button><button id="lgClose" type="button">Sluiten</button></div>
 </div></div>
 <div class="modal hide" id="mBank"><div>
@@ -1282,7 +1287,7 @@ function startHost() {
       const sc = Object.entries(gm.s || {});
       sc.forEach(([n, v]) => {
         const row = rows.get(norm(n)); if (!row) return;
-        const rank = 1 + sc.filter(([, w]) => w > v).length;
+        const rank = gm.r ? +gm.r[n] || 0 : 1 + sc.filter(([, w]) => w > v).length;
         row.played++; row.quiz += v; row.best = Math.max(row.best, +v || 0); row.pts += [0, 3, 1, 0][rank] || 0; if (rank === 1) row.wins++;
       });
     });
@@ -1311,7 +1316,11 @@ function startHost() {
     $('#lgNames').value = lg.group.join(', ');
     $('#lgTable').innerHTML = leagueHtml('Stand');
     $('#lgHist').innerHTML = lg.games.length ? '<div class="board"><h3>Laatste quizzen</h3>' + lg.games.slice(-10).reverse().map(gm =>
-      `<div class="brow" style="grid-template-columns:minmax(0,1fr)"><span class="nm" style="font-size:16px;white-space:normal">${esc(gm.d)} · ${Object.entries(gm.s).sort((a, b) => b[1] - a[1]).map(([n, v]) => esc(n) + ' ' + v).join(' · ')}</span></div>`).join('') + '</div>' : '<p class="mute">Nog geen quizzen in het klassement.</p>';
+      `<div class="brow" style="grid-template-columns:minmax(0,1fr)"><span class="nm" style="font-size:16px;white-space:normal">${esc(gm.d)} · ${gm.r
+        ? Object.entries(gm.r).sort((a, b) => a[1] - b[1]).map(([n, k]) => k + 'e ' + esc(n) + (gm.s[n] ? ' ' + gm.s[n] : '')).join(' · ') + ' (zelf toegevoegd)'
+        : Object.entries(gm.s).sort((a, b) => b[1] - a[1]).map(([n, v]) => esc(n) + ' ' + v).join(' · ')}</span></div>`).join('') + '</div>' : '<p class="mute">Nog geen quizzen in het klassement.</p>';
+    $('#lgAddMsg').textContent = '';
+    $('#lgAddRows').innerHTML = lg.group.map((n, i) => `<div class="lgarow"><span>${esc(n)}</span><select data-i="${i}"><option value="">plaats…</option>${lg.group.map((_, k) => `<option value="${k + 1}">${k + 1}e</option>`).join('')}</select><input type="number" min="0" max="20000" placeholder="score" data-i="${i}"></div>`).join('');
     $('#mLeague').classList.remove('hide');
   }
 
@@ -1383,6 +1392,17 @@ function startHost() {
     if (!game || game.phase !== 'end' || !game.leagueCounted) return;
     const lg = league(); lg.games.pop(); store.set('league', lg); cancelShown();
   });
+  $('#lgAdd').onclick = () => {
+    const lg = league(), r = {}, sc = {};
+    for (const [i, n] of lg.group.entries()) {
+      const k = +$(`#lgAddRows select[data-i="${i}"]`).value, v = Math.max(0, Math.round(+$(`#lgAddRows input[data-i="${i}"]`).value || 0));
+      if (!k) { $('#lgAddMsg').textContent = 'Kies een plaats voor ' + n + '.'; return; }
+      r[n] = k; sc[n] = v;
+    }
+    const d = new Date();
+    lg.games.push({ d: d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'), s: sc, r, m: 1 });
+    store.set('league', lg); openLeague(); $('#lgAddMsg').textContent = 'Toegevoegd.';
+  };
   armed($('#lgReset'), 'Reset klassement', () => { const lg = league(); lg.games = []; store.set('league', lg); openLeague(); });
   $('#bankClose').onclick = () => $('#mBank').classList.add('hide');
   $('#bankTxt').oninput = bankInfo;
