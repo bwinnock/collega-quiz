@@ -1277,6 +1277,16 @@ function startHost() {
   const LG_DEF = ['Bart', 'Gégé', 'Quizkonijn'];
   const norm = n => String(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
   const league = () => { const l = store.get('league', null) || {}; return { group: Array.isArray(l.group) && l.group.length ? l.group : LG_DEF, games: Array.isArray(l.games) ? l.games : [] }; };
+  // eenmalige correctie (23 dec 2026): gemiste quiz Gégé 1e, Bart 2e, Quizkonijn 3e
+  if (!store.get('fix1223', 0)) {
+    const lg = league(), by = new Map(lg.group.map(n => [norm(n), n])), want = [['gege', 1], ['bart', 2], ['quizkonijn', 3]];
+    const already = lg.games.some(g => g.m && String(g.d).startsWith('2026-12-23'));
+    if (!already && want.every(([n]) => by.has(n))) {
+      const r = {}, sc = {}; want.forEach(([n, k]) => { r[by.get(n)] = k; sc[by.get(n)] = 0; });
+      lg.games.push({ d: '2026-12-23 (gemist)', s: sc, r, m: 1 }); store.set('league', lg);
+    }
+    store.set('fix1223', 1);
+  }
   function leagueMatch(names) {
     const g = league().group.map(norm).sort(), n = names.map(norm).sort();
     return g.length === n.length && g.every((x, i) => x === n[i]);
